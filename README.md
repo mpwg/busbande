@@ -1,0 +1,75 @@
+# Busbande
+
+Ein Buspuzzle im Hochformat für Safari auf iOS 27 und aktuelles Chrome auf Android. Das Spiel läuft als installierbare PWA. Alle Rätsel, Tipps und Spielstände entstehen auf dem Gerät.
+
+| Erste Runde | Beispiel mit Sondermechaniken |
+| --- | --- |
+| ![Erste Runde mit weißer Raute am Anfang der Schlange](docs/spiel.png) | ![Schranke, Kopplung, Ampel und Schlüssel in einem fortgeschrittenen Rätsel](docs/mechaniken.png) |
+
+## Spielen
+
+Die Schlange beginnt links am Haltestellenschild. Die Zahl rechts öffnet die vollständige Reihenfolge. Tippe auf einen Bus, dessen Pfeil bis zum Rand freie Bahn hat. Er belegt den nächsten freien Platz. Nur die erste Person darf einsteigen. Sind mehrere Busse passend, hat der zuerst angekommene Vorrang. Ein voller Bus fährt ab.
+
+Die sechs Sonderregeln erscheinen schrittweise. Kurze und lange Busse haben drei und sechs Sitze. Ein markierter Bus öffnet die Schranke, ein Schlüsselbus das Schloss. Eine Kette verbindet zwei Busse, die gleichzeitig zwei freie Plätze brauchen. Das Fragezeichen verbirgt eine Farbe bis zum Erreichen der Spitze. Die Ampeln wechseln nach jedem gültigen Zug.
+
+Das Zahnrad öffnet Einstellungen für Symbole, Klänge und Bewegung. Ein Fragezeichen öffnet die Spielregeln. Nach zwei Niederlagen gibt es kostenlose Tipps. Neustart stellt dasselbe Rätsel wieder her. Überspringen zählt weder als Sieg noch für die Anpassung der Schwierigkeit.
+
+## Lokal starten
+
+Für den Entwicklungsrechner sind Node.js 26 mit npm, rustup und ein Systemlinker vorgesehen. Rustup verwendet die in `rust-toolchain.toml` festgelegte Toolchain samt WebAssembly-Ziel. Der erste Build installiert die passende wasm-bindgen-CLI lokal unter `target/tools/`. Dieser Schritt kann einige Minuten dauern.
+
+```sh
+npm ci
+npm run build
+npm start
+```
+
+Der lokale Server liefert ausschließlich `dist/` unter [127.0.0.1:4173](http://127.0.0.1:4173/) aus. Nach Änderungen den Build wiederholen und für den Wechsel des Service Workers alle offenen Fenster dieser Adresse schließen. Ein neuer Build ersetzt den generierten Ordner `dist/`. Die Originalzeichnungen liegen unter `art/` und `web/`.
+
+Für einen Gerätetest mit einem im Testnetz vertrauenswürdigen Zertifikat kann der Server an eine explizite Schnittstelle gebunden werden. Der Hostname muss zum Zertifikat passen. Schlüssel außerhalb von `dist/` aufbewahren.
+
+```sh
+BUSBANDE_HOST=spiel.test TLS_CERT_FILE=/pfad/cert.pem TLS_KEY_FILE=/pfad/key.pem npm start
+```
+
+## Prüfen
+
+Playwright benötigt Chromium und WebKit, der lokale HTTPS-Test benötigt OpenSSL. Die umfangreiche Generatorprüfung läuft separat.
+
+```sh
+npx playwright install chromium webkit
+npm run check
+npm test
+cargo test --release --locked -p puzzles --test series -- --ignored --nocapture
+```
+
+Der [Prüfbericht](docs/pruefbericht.md) enthält Ergebnisse, Grenzen und die offene Geräteabnahme. Die Tests erzeugen eigene Ausgangslagen. In der ausgelieferten App gibt es keinen Schalter für vorgefertigte Rätsel.
+
+## Spieltechnik
+
+| Ort | Aufgabe |
+| --- | --- |
+| `crates/rules` | Rust-Regeln, Hindernisse, Platzvergabe, Einstieg, Ereignisse und sichtbare Ansicht |
+| `crates/puzzles` | Konstruktion aus einer Fahrreihenfolge, Fairnessbeweis, Tipps, Vergleich der letzten Rätsel |
+| `crates/worker`, `web/tasks.js` | Eigenes Wasm-Modul im Web Worker für Erzeugung und Prüfung |
+| `crates/web` | Rust-Sitzung, Einstellungen, Wertung und Prüfung des gespeicherten Zustands durch Wiederholung der Züge |
+| `crates/render` | Eigener wgpu-Renderer mit WGSL, WebGPU und WebGL 2 als Ersatz |
+| `web/board.js` | Positionen, Animationen, HTML-Schaltflächen, sichtbare und vorlesbare Beschriftungen |
+| `web/main.js`, `web/storage.js`, `web/sw.js` | Spielfluss, IndexedDB und Offlinebetrieb |
+| `scripts/` | Wasm-Build, Grafikatlas, Icons, versionierte Webdateien und lokaler Testserver |
+
+**Fairness.** Der Prüfer rekonstruiert aus den freien Sitzen und der sichtbaren Schlange alle verbleibenden Farbmöglichkeiten. Solange sie gleich aussehen, muss derselbe Zug für jede Möglichkeit eine sichere Fortsetzung erlauben. Sobald sich die sichtbaren Ergebnisse unterscheiden, darf die Strategie verzweigen. Bei erschöpftem Suchbudget wird ein Entwurf verworfen. Auch der einfachere Ersatz durchläuft eine Prüfung. Ein Spieler kann weiterhin einen ungünstigen Zug machen und verlieren.
+
+**Anpassung.** Die neun Schwierigkeitsstufen folgen dem Können. Eine Einführung pro neuer Regel und vereinfachte Ersatzrätsel bleiben ungewertet. Je fünf gewertete Rätsel bilden eine Gruppe. Vier oder fünf direkte Siege erhöhen die Stufe, null oder einer senken sie. Jeder Sieg zählt einmal. Ein Neustart nach einem Zug beendet den ersten Versuch. Die Rundennummer beeinflusst die Erzeugung nicht.
+
+**Lokale Daten.** Eine IndexedDB-Transaktion speichert Ausgangsrätsel, Zugfolge, vollständige Stellung, Profil, Hilfen und Einstellungen. Eine Revisionsnummer schützt vor konkurrierenden Fenstern. Der vorherige lokale Stand bleibt für eine ausdrücklich gewählte Wiederherstellung erhalten. Safari und die installierte App können separate Daten haben. Bei gelöschten Websitedaten gibt es keine externe Kopie.
+
+## Auslieferung und Updates
+
+1. Den Inhalt von `dist/` unter einer festen HTTPS-Adresse ausliefern. Für das Spiel ist kein Anwendungsserver nötig. Die App enthält keine Konten, Analyse- oder Synchronisierungsdienste.
+2. Auf dem Host das versionierte Verzeichnis `v-…/` vollständig bereitstellen. Wasm als `application/wasm`, ES-Module als `text/javascript` und das Manifest als `application/manifest+json` ausliefern. Die Dateien in diesem Verzeichnis können langfristig unveränderlich gecacht werden.
+3. `index.html` und `sw.js` gemeinsam umschalten und mit `Cache-Control: no-cache` ausliefern. Die Dateien bytegenau erhalten. Der Service Worker prüft die SHA-256-Werte beim Download. Ältere Versionsordner während der Übergangszeit erreichbar halten.
+4. Eine Runde spielen und in den Einstellungen die Offline-Bereitschaft prüfen. Alle Fenster schließen und im Flugmodus erneut öffnen. Auf dem iPhone vor der ersten eigentlichen Runde in Safari über „Teilen“ zum Home-Bildschirm hinzufügen. Unter Android die Installationsoption in Chrome verwenden.
+5. Für einen Rücksprung das zuvor archivierte Paket unter derselben Adresse aktivieren. Vorher die Kompatibilität der Regel- und Speicherformate prüfen. Format 1 unterstützt Regelversion 1. Bei einer inkompatiblen Version bleibt der bestehende Stand erhalten. Änderungen am Format brauchen einen getesteten Migrationspfad.
+
+Die Schriftarten Lilita One und Nunito werden lokal ausgeliefert. Ihre Lizenztexte liegen bei den Webdateien. Ein Build übernimmt keine Dateien aus `inspiration/`.
