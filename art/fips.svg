@@ -1,0 +1,104 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 256 256"
+     stroke="#211d30" stroke-width="5.6" stroke-linecap="round" stroke-linejoin="round">
+  <defs>
+    <linearGradient id="sable" x2="20%" y2="100%">
+      <stop stop-color="#ffce58"/>
+      <stop offset=".46" stop-color="#ff9e38"/>
+      <stop offset="1" stop-color="#df5b1d"/>
+    </linearGradient>
+    <linearGradient id="biscuit" x2="10%" y2="100%">
+      <stop stop-color="#fffef2"/>
+      <stop offset=".72" stop-color="#fff5db"/>
+      <stop offset="1" stop-color="#ffd59e"/>
+    </linearGradient>
+    <linearGradient id="cap" x2="12%" y2="95%">
+      <stop stop-color="#68cdff"/>
+      <stop offset=".24" stop-color="#289aff"/>
+      <stop offset="1" stop-color="#1453c6"/>
+    </linearGradient>
+    <linearGradient id="gold" x2="10%" y2="100%">
+      <stop stop-color="#fff5a2"/>
+      <stop offset=".5" stop-color="#ffcb36"/>
+      <stop offset="1" stop-color="#f08917"/>
+    </linearGradient>
+  </defs>
+  <!-- Collar, tucked under the mane. -->
+  <path fill="#1050b5" d="M56 189L191 190L185 231Q150 255 92 238Q57 228 56 189Z"/>
+  <path fill="#4ab7fc" stroke="none" d="M69 213Q95 234 154 235Q99 246 69 213Z"/>
+  <path fill="url(#gold)" d="M139 226Q158 215 174 222L174 240Q165 252 153 252Q143 250 140 241Z"/>
+  <path fill="none" stroke="#fff4af" stroke-width="3.6" d="M147 236Q159 237 167 231"/>
+  <!-- The far ear sits behind the peak of the cap. -->
+  <path fill="url(#sable)" d="M171 76Q193 37 231 17Q245 10 246 29Q251 86 223 122Z"/>
+  <path fill="#ff967b" stroke="#9e4527" stroke-width="3.4" d="M199 79Q213 45 234 35Q235 78 219 96Z"/>
+  <path fill="#ffcf96" stroke="none" d="M224 53Q227 47 231 45L227 72Z"/>
+  <path fill="url(#sable)" d="M46 133Q10 116 6 46Q4 20 24 28Q73 45 103 85Z"/>
+  <path fill="#fff2a1" stroke="none" d="M16 63Q7 24 31 37L53 51Q15 35 16 63Z"/>
+  <path fill="#fa8a78" stroke="#aa472d" stroke-width="3.7" d="M57 114Q23 88 22 47Q55 61 74 94Z"/>
+  <path fill="#ffd1a7" stroke="none" d="M27 55Q38 62 44 71L37 70L47 91Q33 78 27 55Z"/>
+  <!-- Tufted outline and the white blaze. -->
+  <path fill="url(#sable)" d="M43 126Q45 74 101 60Q199 34 222 106Q230 122 228 140
+    Q242 148 246 162L236 160Q244 173 239 186L231 182Q219 225 154 233
+    Q83 241 44 203L46 213Q25 204 16 182L28 184Q13 166 19 147L28 154Q28 137 43 126Z"/>
+  <path fill="#b2471b" opacity=".4" stroke="none" d="M49 105Q112 64 216 85L223 103Q201 111 164 106Q110 98 50 129Z"/>
+  <path fill="#ffd365" stroke="none" d="M33 158Q35 138 51 130Q39 143 43 152Z"/>
+  <path fill="url(#biscuit)" stroke="none" d="M35 165Q72 188 118 150
+    C138 133 127 101 151 85C171 96 165 129 179 143Q201 164 228 148
+    L235 153L224 156Q235 162 236 173L226 170C216 225 143 241 83 221
+    Q53 208 48 193L48 201Q36 190 35 183L45 184Z"/>
+  <path fill="#f3a965" opacity=".55" stroke="none" d="M49 181Q69 220 124 220Q174 234 211 198
+    Q182 233 123 230Q75 226 52 201L54 195Z"/>
+  <path stroke="#b65c27" stroke-width="3" fill="none" d="M69 165L63 172M82 166L76 174M218 149L215 154"/>
+  <!-- Amber eyebrows, a little white on the left of the irises for gaze. -->
+  <path fill="none" stroke="#fff2ce" stroke-width="8" d="M78 117Q86 108 99 112M185 102Q194 97 202 103"/>
+  <ellipse cx="91.5" cy="141" rx="19" ry="19" fill="#fff9ee" stroke-width="3.5"/>
+  <ellipse cx="193.5" cy="128" rx="16.2" ry="17" fill="#fff9ee" stroke-width="3.5"/>
+  <g stroke="none">
+    <ellipse cx="98" cy="141" rx="13.8" ry="18.7" fill="#241b29"/>
+    <ellipse cx="199.2" cy="128" rx="11.9" ry="16.8" fill="#241b29"/>
+    <path d="M88 148Q99 157 108 145Q100 163 88 148ZM191 135Q199 141 208 132Q200 149 191 135Z" fill="#9b522a"/>
+    <g fill="#fff">
+      <circle cx="94" cy="134" r="5"/>
+      <circle cx="196" cy="122" r="4.6"/>
+      <circle cx="104" cy="144" r="2.3"/>
+      <circle cx="205" cy="131" r="2.1"/>
+    </g>
+  </g>
+  <!-- Smile and tongue. -->
+  <path fill="#492137" d="M109 177Q134 188 157 170Q173 181 195 165Q187 205 156 210Q122 211 109 177Z"/>
+  <path fill="#ff6d79" stroke-width="4" d="M134 190C144 182 155 183 165 189C174 194 176 211 164 217
+    C147 226 134 216 134 190Z"/>
+  <path fill="none" stroke="#b93654" stroke-width="3.2" d="M149 188Q154 192 155 201"/>
+  <path fill="none" stroke="#ffabb2" stroke-width="4" d="M164 205Q165 211 158 213"/>
+  <path fill="#fff9e6" stroke="none" d="M96 169Q121 154 144 152L177 148Q201 142 210 157
+    Q199 176 181 179Q165 180 157 171C138 190 98 183 96 169Z"/>
+  <path fill="none" stroke-width="5" d="M100 170Q123 197 157 171Q178 189 202 159M157 171L155 160"/>
+  <path fill="#291f2c" d="M134 145C134 134 171 130 175 140C179 148 164 162 155 162C148 162 134 153 134 145Z"/>
+  <path fill="none" stroke="#7d6271" stroke-width="5" d="M141 144Q145 139 155 140"/>
+  <g fill="#c78557" stroke="none">
+    <circle cx="124" cy="161" r="2.6"/><circle cx="134" cy="166" r="2.1"/>
+    <circle cx="184" cy="154" r="2.3"/><circle cx="190" cy="160" r="1.8"/>
+  </g>
+  <!-- Conductor's cap with a winged brass paw. -->
+  <g transform="rotate(-7 132 62)">
+    <path fill="url(#cap)" d="M54 77Q28 62 47 42C64 26 76 31 99 20Q131 4 157 16C180 25 198 22 210 42
+      Q218 55 201 70L193 77Q112 71 59 96Z"/>
+    <path fill="none" stroke="#154291" stroke-width="3" opacity=".7"
+      d="M104 21Q77 39 85 71M164 20Q190 37 183 68"/>
+    <path fill="none" stroke="#a9eaff" stroke-width="5" d="M53 51Q61 41 76 39M94 33L99 31M112 26Q126 20 137 21"/>
+    <path fill="#15499f" d="M54 76Q120 58 200 68L195 83Q117 81 64 100Q54 94 54 76Z"/>
+    <path fill="none" stroke="#ffcd55" stroke-width="4" d="M66 86Q118 70 180 73"/>
+    <path fill="#192d59" d="M71 97Q117 67 199 75Q244 79 208 94Q149 85 89 101Q80 103 71 97Z"/>
+    <path fill="none" stroke="#5174a8" stroke-width="3" d="M118 87Q158 77 207 84"/>
+    <g fill="url(#gold)" stroke-width="3.3">
+      <path d="M127 49L96 42Q99 61 126 62M157 49L187 42Q183 61 155 62"/>
+      <circle cx="141" cy="51" r="22" stroke-width="4"/>
+      <circle cx="68" cy="85" r="6"/>
+    </g>
+    <g stroke="none" fill="#3c2832">
+      <ellipse cx="132.5" cy="48.5" rx="3.3" ry="4.5" transform="rotate(-25 132.5 48.5)"/>
+      <ellipse cx="141" cy="44.6" rx="3.4" ry="4.8"/>
+      <ellipse cx="149.5" cy="48.5" rx="3.3" ry="4.5" transform="rotate(25 149.5 48.5)"/>
+      <path d="M132 59Q141 44 150 59Q152 65 144 63Q141 62 137 63Q130 65 132 59Z"/>
+    </g>
+  </g>
+</svg>
