@@ -163,7 +163,21 @@ test('storage failure, retry and stale second tab', async (t) => {
   assert.deepEqual((await current(other)).round.moves, [1])
 })
 
-test('interrupted animation, duplicate input and graphics recovery', async (t) => {
+test('a bus tapped during another bus animation is played once', async (t) => {
+  const { page } = await open(t, chromium, { reducedMotion: 'no-preference' })
+  await fixture(page)
+  const next = await page.locator(red).boundingBox()
+  await page.tap(blue)
+  await page.waitForSelector('#restart:disabled')
+  const tapNext = () => page.touchscreen.tap(next.x + next.width / 2, next.y + next.height / 2)
+  await tapNext()
+  await tapNext()
+  assert.ok(await page.locator('#restart').isDisabled())
+  await page.waitForSelector('#next')
+  assert.deepEqual((await current(page)).round.moves, [1, 2])
+})
+
+test('interrupted animation and graphics recovery', async (t) => {
   const { page } = await open(t, chromium, { reducedMotion: 'no-preference' })
   await fixture(page)
   await page.evaluate(() => {
@@ -173,11 +187,8 @@ test('interrupted animation, duplicate input and graphics recovery', async (t) =
       canvas.getContext('webgl2').getExtension('WEBGL_lose_context')?.loseContext()
     }
   })
-  await page.evaluate(() => {
-    document.querySelector('[data-bus="1"]').click()
-    document.querySelector('[data-bus="2"]').click()
-  })
-  await page.waitForFunction(() => document.querySelector('#grid').inert)
+  await page.tap(blue)
+  await page.waitForSelector('#restart:disabled')
   await page.reload()
   await page.waitForSelector(red)
   const saved = await current(page)

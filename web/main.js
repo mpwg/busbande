@@ -31,6 +31,7 @@ const offlineText = () =>
 let game,
   snapshot,
   busy = true,
+  pendingTaps,
   offline = false,
   unsaved = false,
   volatile = false,
@@ -75,10 +76,10 @@ panel.oncancel = (e) => {
   dismiss?.()
 }
 
-function enable(active) {
+function enable(active, gridActive = active) {
   busy = !active
   for (const id of ['options', 'help', 'restart', 'hint', 'skip', 'people']) $(id).disabled = busy
-  $('grid').inert = busy
+  $('grid').inert = !gridActive
 }
 function graphicsError(err) {
   console.error(err)
@@ -152,6 +153,7 @@ function guidance() {
   )
 }
 function display(focus = false, info = '') {
+  const focusedBus = Number(document.activeElement?.dataset.bus)
   snapshot = read()
   board.show(snapshot)
   $('round').textContent = 'Runde ' + snapshot.number
@@ -163,7 +165,7 @@ function display(focus = false, info = '') {
   message(info || guidance())
   enable(true)
   puzzles.prepare(snapshot)
-  if (focus) board.focus()
+  if (focus) board.focus(focusedBus)
   if (unsaved && !volatile) storageWarning()
   else result()
 }
@@ -313,7 +315,26 @@ async function hint() {
 }
 
 async function tap(s, id) {
-  if (busy || s !== snapshot || panel.open) return
+  if (s !== snapshot || panel.open) return
+  if (pendingTaps) {
+    pendingTaps.add(id)
+    return
+  }
+  if (busy) return
+
+  pendingTaps = new Set([id])
+  try {
+    for (const bus of pendingTaps) {
+      if (panel.open || snapshot.view.outcome !== 'playing') break
+      if (snapshot.view.buses.some((b) => b.id === bus)) await playBus(snapshot, bus)
+      pendingTaps.delete(bus)
+    }
+  } finally {
+    pendingTaps = null
+  }
+}
+
+async function playBus(s, id) {
   interruptHint()
   const move = JSON.parse(game.select(s.number, s.turn, id))
   if (!move) return
@@ -324,7 +345,7 @@ async function tap(s, id) {
     return
   }
   const focus = $('grid').contains(document.activeElement)
-  enable(false)
+  enable(false, true)
   const saved = save()
   sound('go')
   const count = move.events.filter((e) => e.type === 'board').length
@@ -340,7 +361,7 @@ async function tap(s, id) {
     (view.queue.length ? ' Vorne wartet ' + group(view.queue[0], s.settings.symbols) + '.' : '')
   if (view.outcome !== 'playing') sound(view.outcome)
   else if (reduced() && count) sound('board')
-  display(focus, info)
+  display(focus || $('grid').contains(document.activeElement), info)
 }
 
 function options() {

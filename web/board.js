@@ -380,7 +380,9 @@ export class Board {
       switch (type) {
         case 'exit': {
           const b = find(v.buses, id)
-          this.buttons.get(id).style.opacity = 0
+          const target = this.buttons.get(id)
+          target.disabled = true
+          target.style.opacity = 0
           await play(event, 215)
           v.buses.splice(v.buses.indexOf(b), 1)
           v.parked.push({ ...b, slot, filled: 0 })
