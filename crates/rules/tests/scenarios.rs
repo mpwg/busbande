@@ -39,29 +39,18 @@ fn same_initial_state_can_lose_or_win() {
 fn earliest_arrival_has_priority_even_if_a_lower_slot_is_reused() {
     let mut game = State::new(
         4,
-        4,
-        3,
-        vec![lane(0, 0), lane(1, 1), lane(2, 2), lane(3, 1)],
-        vec![2, 0, 0, 0, 2, 2, 1, 1, 1, 1, 1, 1],
-        vec![],
-    );
-    // Slot 0 and slot 1 are occupied. No skipping the passenger of color 2.
-    game.play(0).unwrap();
-    game.play(1).unwrap();
-    assert!(game.parked().iter().all(|b| b.filled == 0));
-    // To keep both same-color buses parked when the first slot opens,
-    // a fourth color must be served by yet another bus.
-    game = State::new(
-        4,
         5,
         3,
         vec![lane(0, 0), lane(1, 1), lane(2, 2), lane(3, 1), lane(4, 3)],
         vec![2, 0, 0, 0, 2, 2, 3, 1, 1, 1, 1, 1, 1, 3, 3],
         vec![],
     );
-    for id in [0, 1, 2, 3] {
-        game.play(id).unwrap();
-    }
+    game.play(0).unwrap();
+    game.play(1).unwrap();
+    // Nobody may skip the first person waiting for color 2.
+    assert!(game.parked().iter().all(|b| b.filled == 0));
+    game.play(2).unwrap();
+    game.play(3).unwrap();
     assert_eq!(
         game.parked()
             .iter()
@@ -241,5 +230,25 @@ fn malformed_saves_are_rejected() {
         let mut save = serde_json::to_value(&valid).unwrap();
         save["buses"][0][field] = value;
         assert!(!serde_json::from_value::<State>(save).unwrap().validate());
+    }
+}
+
+#[test]
+fn malformed_pair_references_are_rejected_before_reserving_slots() {
+    for partner in [1, 2, 99] {
+        let mut first = lane(1, 0);
+        first.pair = Some(partner);
+        let mut game = State::new(
+            4,
+            4,
+            2,
+            vec![first, lane(2, 1)],
+            vec![0, 0, 0, 1, 1, 1],
+            vec![],
+        );
+        assert!(!game.validate());
+        let snapshot = game.clone();
+        assert_eq!(game.play(1), Err(Block::Missing));
+        assert_eq!(game, snapshot);
     }
 }

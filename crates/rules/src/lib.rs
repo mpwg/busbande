@@ -357,7 +357,11 @@ impl State {
         }
         let other = b
             .pair
-            .map(|id| self.bus(id).ok_or(Block::Missing))
+            .map(|id| {
+                self.bus(id)
+                    .filter(|partner| id != b.id && partner.pair == Some(b.id))
+                    .ok_or(Block::Missing)
+            })
             .transpose()?;
         for bus in [Some(b), other].into_iter().flatten() {
             if let Some(id) = bus.gate {
