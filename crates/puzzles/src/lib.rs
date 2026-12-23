@@ -3,3 +3,5 @@
 
 mod search;
 pub use search::{Hint, hint, prove};
+mod build;
+pub use build::{Generated, fallback, fingerprint, generate, generate_for};

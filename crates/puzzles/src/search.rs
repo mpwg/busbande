@@ -56,6 +56,10 @@ impl Search {
         }
     }
 
+    pub(crate) fn check(&mut self, state: &State) -> Hint {
+        self.solve(state.view()).unwrap_or(Hint::Unknown)
+    }
+
     pub(crate) fn spent(&self, budget: u32) -> u32 {
         budget - self.remaining
     }
