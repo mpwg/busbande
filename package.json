@@ -10,10 +10,10 @@
     "format": "cargo fmt && prettier --write web scripts tests art/sprites.js"
   },
   "devDependencies": {
-    "@fontsource/lilita-one": "5",
+    "@fontsource/lilita-one": "5.3.1",
     "@fontsource/nunito": "5.3.1",
     "playwright": "1.66.1",
     "prettier": "3.10.3",
-    "sharp": "0.34.5"
+    "sharp": "0.35.6"
   }
 }
