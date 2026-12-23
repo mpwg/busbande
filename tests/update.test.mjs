@@ -8,17 +8,18 @@ import { join } from 'node:path'
 import { chromium } from 'playwright'
 import { server } from '../scripts/serve.mjs'
 
-async function site(t) {
-  const root = await mkdtemp(join(tmpdir(), 'busbande-'))
-  t.after(() => rm(root, { recursive: true, force: true }))
+async function site(t, mount = '') {
+  const base = await mkdtemp(join(tmpdir(), 'busbande-'))
+  t.after(() => rm(base, { recursive: true, force: true }))
+  const root = join(base, mount)
   await cp('dist', root, { recursive: true })
   const release = (await readdir(root)).find((name) => name.startsWith('v-'))
-  const host = server(root).listen(0, '127.0.0.1')
+  const host = server(base).listen(0, '127.0.0.1')
   await once(host, 'listening')
   t.after(() => {
     if (host.listening) host.close()
   })
-  const url = 'http://127.0.0.1:' + host.address().port + '/'
+  const url = 'http://127.0.0.1:' + host.address().port + '/' + mount
   const browser = await chromium.launch()
   t.after(() => browser.close())
   const context = await browser.newContext({
@@ -34,7 +35,7 @@ async function site(t) {
     await page.waitForSelector('.bus')
     return page
   }
-  return { root, release, host, context, open }
+  return { root, release, host, context, open, url }
 }
 
 // Recreate the release manifest from the built files. Keep the old directory
@@ -83,6 +84,44 @@ async function round(page) {
     return { snapshot: JSON.parse(snapshot), labels }
   })
 }
+
+test('installation and offline launch stay within /busbande/ on a shared origin', async (t) => {
+  const { open, release, context, host, url } = await site(t, 'busbande/')
+  const outside = []
+  context.on('request', (req) => {
+    if (req.url().startsWith('http') && !req.url().startsWith(url)) outside.push(req.url())
+  })
+  const page = await open()
+  await ready(page, release)
+
+  // Use Chromium's computed identity. An explicit relative id resolves against
+  // the origin of start_url, unlike scope and start_url themselves.
+  const cdp = await context.newCDPSession(page)
+  const { manifest, errors } = await cdp.send('Page.getAppManifest')
+  assert.deepEqual(errors, [])
+  assert.equal(manifest.id, url)
+  assert.equal(manifest.startUrl, url)
+  assert.equal(manifest.scope, url)
+  assert.deepEqual((await cdp.send('Page.getInstallabilityErrors')).installabilityErrors, [])
+  const registration = await page.evaluate(async () => {
+    const sw = navigator.serviceWorker
+    return {
+      scope: (await sw.ready).scope,
+      script: sw.controller?.scriptURL,
+      sibling: Boolean(await sw.getRegistration('/another-game/')),
+    }
+  })
+  assert.deepEqual(registration, { scope: url, script: url + 'sw.js', sibling: false })
+  const saved = await round(page)
+  await page.close()
+  host.close()
+  host.closeAllConnections()
+  await context.setOffline(true)
+  const restored = await open()
+  await ready(restored, release)
+  assert.deepEqual(await round(restored), saved)
+  assert.deepEqual(outside, [])
+})
 
 for (const complete of [true, false]) {
   const name = complete
