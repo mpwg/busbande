@@ -14,7 +14,7 @@ const read = ()=>JSON.parse(game.project())
 const reduced = ()=>snapshot.settings.reduce ?? matchMedia('(prefers-reduced-motion: reduce)').matches
 const sound = name=>{ if (snapshot?.settings.sound) ring(name) }
 const rules = [
-  'Tippe auf einen Bus mit freier Ausfahrt. Wer vorne steht, steigt zuerst ein.',
+  'Tippe auf einen freien Bus. Wer vorne steht, steigt zuerst ein.',
   'Kurze Busse haben 3 Sitze, lange 6. Erst volle Busse fahren ab.',
   'Der Bus mit dem Pfeil an der Schranke öffnet den Weg.',
   'Busse mit Kette starten zusammen. Dafür brauchst du zwei freie Plätze.',
@@ -46,7 +46,12 @@ function sheet(heading, html, onClose=hide) {
   dismiss=onClose
   if (!panel.open) panel.showModal()
   requestAnimationFrame(()=>{
-    if (panel.open) ($('content').querySelector('.primary, input, select') || $('close')).focus({preventScroll:true})
+    if (panel.open) {
+      panel.scrollTop=0
+      const first=$('content').querySelector('input, select, .primary')
+      const target=panel.scrollHeight>panel.clientHeight && onClose ? $('close') : first
+      target?.focus({preventScroll:true})
+    }
   })
 }
 $('close').onclick=()=>dismiss?.()
@@ -96,7 +101,9 @@ async function save(recovering=false) {
 function guidance() {
   const {view,settings,level,intro}=snapshot
   if (intro && rules[level]) return rules[level]
-  return 'Vorne wartet '+group(view.queue[0],settings.symbols)+'. Schicke einen passenden Bus zur Haltestelle.'
+  const next=group(view.queue[0],settings.symbols)
+  const ready=view.buses.some(b=>!snapshot.blocks[b.id] && b.color===view.queue[0])
+  return 'Vorne wartet '+next+(ready?'. Schicke einen passenden Bus los.':'. Mache zuerst den Weg frei.')
 }
 function display(focus=false, info='') {
   snapshot=read()

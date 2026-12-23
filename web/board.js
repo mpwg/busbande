@@ -45,12 +45,12 @@ export function reason(block,s) {
   }
 }
 
-function features(b, view) {
+function features(b, view, symbols) {
   const badges = []
   if (b.pair != null) {
     const other = find(view.buses,b.pair)
     badges.push(['pair', b.id < b.pair ? '1' : '2',
-      'Gekoppelt mit ' + describe(other,true) + (b.id<b.pair ? ', fährt zuerst' : ', fährt danach')])
+      'Gekoppelt mit ' + describe(other,symbols) + (b.id<b.pair ? ', fährt zuerst' : ', fährt danach')])
   }
   if (b.light != null) badges.push(b.light===view.phase ? ['go','','Grün'] : ['stop','','Rot'])
   if (b.gate != null) badges.push(['gate','','Schranke'])
@@ -78,9 +78,16 @@ export class Board {
     this.tap = onTap
     this.fail = fail
     this.canvas = $('surface')
+    this.watchLoss()
     this.gpu = null
     this.motion = null
     this.buttons = new Map()
+  }
+
+  watchLoss() {
+    this.canvas.addEventListener('webglcontextlost', () => {
+      requestAnimationFrame(()=>this.draw())
+    })
   }
 
   async start() {
@@ -112,6 +119,7 @@ export class Board {
         fresh.setAttribute('aria-hidden','true')
         this.canvas.replaceWith(fresh)
         this.canvas = fresh
+        this.watchLoss()
       }
       this.gpu = await createRenderer(this.canvas, retry)
       this.gpu.setAtlas(atlas.width,atlas.height,this.pixels)
@@ -173,6 +181,13 @@ export class Board {
         n.className = 'filled'
         n.textContent = b.filled+'/'+b.capacity
         bay.append(n)
+        const same = parked.filter(p=>p.color===b.color)
+        if (same.length>1 && same[0]===b) {
+          const label = document.createElement('span')
+          label.className = 'first-arrival'
+          label.textContent = 'Zuerst'
+          bay.append(label)
+        }
         bay.setAttribute('aria-label',name + group(b.color,this.snapshot.settings.symbols) +
           ', '+b.filled+' von '+b.capacity+' besetzt, Ankunft '+(parked.indexOf(b)+1))
       }
@@ -201,13 +216,14 @@ export class Board {
       this.buttons.set(b.id,target)
       target.className='bus'
       target.dataset.bus=b.id
+      target.dataset.dir=b.dir
       if (vertical(b)) target.dataset.vertical=''
       Object.assign(target.style,{
         left:b.x*100/width+'%', top:b.y*100/height+'%',
         width:(vertical(b)?1:cells(b))*100/width+'%',
         height:(vertical(b)?cells(b):1)*100/height+'%'
       })
-      const extra = features(b,this.view)
+      const extra = features(b,this.view,s.settings.symbols)
       const block = s.blocks[b.id]
       target.setAttribute('aria-label',[describe(b,s.settings.symbols), b.capacity+' Sitze',
         ...extra.map(e=>e[2]), block?reason(block,s):'Ausfahrt frei'].join(', '))
