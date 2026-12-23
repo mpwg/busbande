@@ -129,3 +129,95 @@ export function bus(color, seats, symbols = true, angle = 0) {
     ${logo}${arrow(color, arrowX, w === 200 ? 77 : 125)}
   `);
 }
+
+// Each hairstyle has a layer behind the head and a fringe in front. Keep
+// the fringe above the eyes and leave the middle of the shirt clear.
+function hair(style, paint) {
+  switch (style) {
+    case 0:
+      return [
+        `<path d="M25 42Q9 30 19 18Q19 7 32 9C39-1 48 6 53 5C62 3 68 7 69 12Q83 12 82 25Q90 33 82 42Q83 58 66 57H29Q13 55 25 42Z" fill="#6c3627"/>`,
+        `<path d="M18 29Q15 23 19 17Q21 8 32 9Q41 1 50 6Q66 3 69 12Q81 13 79 25Q84 36 70 40Q62 39 61 29Q53 30 50 21Q43 30 32 23Q24 31 18 29Z" fill="#743921"/>
+        <path d="M25 18Q27 14 32 15M39 12Q42 10 46 12M59 12Q63 12 65 17" stroke="#b56a42" stroke-width="4" fill="none"/>`
+      ];
+    case 1:
+      return [
+        `<path d="M21 36Q13 18 34 10Q66-2 76 25Q80 49 67 51Z" fill="#34202b"/>`,
+        `<path d="M20 24Q15 18 25 13C38 5 48 13 61 4Q64 9 61 13Q79 13 74 34L67 37Q58 35 59 23Q40 30 20 24Z" fill="#48303a"/>
+        <path d="M30 18Q36 15 42 17M49 17L54 15" fill="none" stroke="#966451" stroke-width="3"/>`
+      ];
+    case 2:
+    case 4:
+      return [
+        `<path d="M22 30C15 9 57 9 73 18Q81 41 65 50L55 29Z" fill="#43232b"/>`,
+        `<path d="M21 26Q19 9 40 6Q51 1 62 8Q79 13 76 32L59 32L43 22Z" fill="${paint}"/>
+        <path d="M41 6Q61 10 59 30" stroke-width="2" fill="none" opacity=".58"/>
+        <path d="M29 17Q32 11 42 11" stroke="#fff" opacity=".56" fill="none" stroke-width="4"/>
+        <path d="M58 31Q35 26 15 30C7 30 9 24 16 22Q40 15 58 31Z" fill="${paint}"/>
+        <path d="M17 25L27 23" stroke="#fff" opacity=".63" stroke-width="2"/>
+        <path d="M57 31L68 32L65 38Q59 37 57 31Z" fill="#43232b" stroke-width="2"/>`
+      ];
+    case 3:
+      return [
+        `<path d="M63 16Q70 4 83 11C99 21 79 36 90 44Q80 47 76 40Q68 39 70 21Z" fill="#352232"/>
+        <path d="M24 35Q13 16 35 8C64-1 86 21 68 45L61 47Z" fill="#3c2731"/>
+        <path d="M67 13L74 21" stroke="${paint}" stroke-width="6"/>`,
+        `<path d="M20 31C14 17 26 8 43 6Q68 4 72 26Q74 34 64 37Q53 34 45 18Q40 28 31 29L32 23Q25 30 20 31Z" fill="#3c2731"/>
+        <path d="M27 18Q31 13 39 12M53 12Q61 14 64 21" stroke="#865243" fill="none" stroke-width="3.5"/>`
+      ];
+    case 5:
+      return [
+        `<path d="M18 31Q17 5 47 5Q74 5 76 34Q77 48 82 51Q76 59 50 55L20 54Q13 53 15 48Z" fill="#312331"/>`,
+        `<path d="M18 32Q18 7 46 5Q73 5 76 31L73 41L63 43L57 25L54 27L42 26L39 19L37 27H21Z" fill="#3c2b43"/>
+        <path d="M27 17Q35 10 43 11M52 11L57 13" stroke="#87607b" fill="none" stroke-width="4"/>`
+      ];
+    default:
+      return [
+        `<path d="M15 37Q15 4 47 4Q81 4 81 39L88 57H12Z" fill="${paint}"/>`,
+        `<path d="M21 31Q20 9 45 10Q73 11 72 34L63 31L58 21Q49 29 32 24Q27 30 21 31Z" fill="#4a4148"/>`
+      ];
+  }
+}
+
+function face(skin) {
+  return `
+    <path d="M70 32C74 21 48 9 33 16Q22 19 20 33C15 45 26 56 44 56Q61 57 65 47C77 50 83 32 70 32Z" fill="${skin}"/>
+    <path d="M69 39Q75 35 71 42" stroke="#813932" fill="none" stroke-width="2"/>
+    <path d="M27 47Q51 60 65 40L68 45Q56 61 34 53Z" fill="#ba5747" opacity=".16" stroke="none"/>
+    <g fill="#e36154" opacity=".51" stroke="none">
+      <ellipse cx="25" cy="42" rx="4" ry="2.6"/>
+      <ellipse cx="54" cy="42" rx="5.6" ry="3"/>
+    </g>
+    <g stroke="none" fill="#211626">
+      <ellipse cx="30" cy="36" rx="2.9" ry="4.3"/>
+      <ellipse cx="47" cy="36" rx="3" ry="4.3"/>
+      <circle cx="29.2" cy="34.5" r="1" fill="#fff"/>
+      <circle cx="46.2" cy="34.5" r="1" fill="#fff"/>
+    </g>
+    <path d="M33 44Q38 50 45 44" fill="none" stroke-width="2.4"/>`;
+}
+
+function shirt(paint) {
+  return `
+    <path d="M25 81L23 92Q28 99 44 96Q49 95 48 89Q42 85 43 81Z
+             M46 81L45 92Q49 99 66 96Q72 95 71 88L66 82Z" fill="#414056"/>
+    <path d="M26 92L32 92M49 92L55 92" stroke="#aaaac2" stroke-width="2"/>
+    <path d="M39 48C19 49 8 78 21 82L29 83C31 90 66 91 70 85Q84 87 81 73Q76 47 59 48Z" fill="${paint}"/>
+    <path d="M28 66Q25 80 29 83M66 64L70 85" fill="none" stroke-width="2.6"/>
+    <path d="M73 58L70 79Q78 81 81 76Q81 85 69 85Q45 93 29 84L27 79Q50 86 66 79Q67 70 65 63Z"
+      stroke="none" fill="#3f1746" opacity=".19"/>
+    <path d="M20 67L25 59M72 62L75 68" stroke="#fff" opacity=".49" stroke-width="3.8"/>`;
+}
+
+// Hidden passengers share the very same silhouette and badge, even in
+// symbols-off mode. No variation of the secret color reaches this SVG.
+export function person(color, symbols = true) {
+  const paint = COLORS[color] ?? '#555264';
+  const skin = ['#ffd4a2', '#b96d43', '#ffbd89', '#f7a16d', '#a8603b', '#ffdda9'][color] ?? '#f0b788';
+  const [back, front] = hair(color, paint);
+  return svg(100, `
+    <ellipse cx="50" cy="93" rx="33" ry="6" fill="#432a37" opacity=".24" stroke="none"/>
+    ${back}${shirt(paint)}
+    ${symbols || color === -1 ? badge(color, 47, 72, .76) : ''}
+    ${face(skin)}${front}`);
+}
