@@ -69,21 +69,42 @@ export class LocalGame {
   }
 }
 
-export async function registerOffline(update: (available: boolean) => void) {
+export async function registerOffline(
+  status: (available: boolean, updateReady: boolean) => void,
+  onReturn: () => void,
+) {
   if (!('serviceWorker' in navigator)) return
+  const workers = navigator.serviceWorker
   const root = new URL('../', import.meta.url)
-  const registration = await navigator.serviceWorker.register(new URL('sw.js', root), {
+  const registration = await workers.register(new URL('sw.js', root), {
     scope: root.href,
+    updateViaCache: 'none',
   })
   const check = () => {
+    const worker = workers.controller ?? registration.active
+    if (!worker) return
     const channel = new MessageChannel()
     channel.port1.onmessage = ({ data }: MessageEvent<string | false>) => {
       channel.port1.close()
-      update(!!data && import.meta.url.startsWith(new URL(data + '/', root).href))
+      if (worker !== (workers.controller ?? registration.active)) return
+      const available = !!data && import.meta.url.startsWith(new URL(data + '/', root).href)
+      status(available, !!data && !available && worker === workers.controller)
     }
-    registration.active?.postMessage('offline', [channel.port2])
+    worker.postMessage('offline', [channel.port2])
   }
-  await navigator.serviceWorker.ready
+  const update = () => registration.update().catch(() => {})
+  const resume = () => {
+    if (document.hidden) return
+    onReturn()
+    check()
+    void update()
+  }
+  workers.addEventListener('controllerchange', check)
+  document.addEventListener('visibilitychange', resume)
+  window.addEventListener('pageshow', (event) => {
+    if (event.persisted) resume()
+  })
+  void update()
+  await workers.ready
   check()
-  navigator.serviceWorker.addEventListener('controllerchange', check)
 }

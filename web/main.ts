@@ -38,6 +38,8 @@ let game: Game,
   generation = 0
 let storageConflict = false,
   dismiss: (() => void) | null = null
+let reloadAfterUpdate = true,
+  updateReady = false
 function message(str: string) {
   $('message').textContent = str
 }
@@ -140,6 +142,21 @@ async function save(recovering = false) {
   }
 }
 
+function applyUpdate() {
+  const canReload = () =>
+    updateReady && reloadAfterUpdate && !document.hidden && !busy && !volatile && !unsaved
+  if (!canReload()) return
+  const pending = store.queue
+  void pending.then(
+    () => {
+      if (pending !== store.queue || !canReload()) return
+      reloadAfterUpdate = false
+      location.reload()
+    },
+    () => {},
+  )
+}
+
 function guidance() {
   const { view, settings, level, intro } = snapshot
   if (intro && level === 0 && snapshot.turn === 0)
@@ -170,6 +187,7 @@ function display(focus = false, info = '') {
   if (focus) board.focus(focusedBus)
   if (unsaved && !volatile) storageWarning()
   else result()
+  applyUpdate()
 }
 
 function celebrate() {
@@ -474,11 +492,27 @@ function startAudio() {
 document.addEventListener('pointerdown', startAudio)
 document.addEventListener('keydown', startAudio)
 document.addEventListener('click', () => navigator.storage?.persist?.().catch(() => {}), { once: true })
-registerOffline((ok) => {
-  offline = ok
-  const status = document.getElementById('offline')
-  if (status) status.textContent = offlineText()
-}).catch(() => {
+for (const event of ['pointerdown', 'keydown', 'click']) {
+  document.addEventListener(
+    event,
+    () => {
+      reloadAfterUpdate = false
+    },
+    { capture: true },
+  )
+}
+registerOffline(
+  (ok, newer) => {
+    if (!newer) offline = ok
+    updateReady = newer
+    const status = document.getElementById('offline')
+    if (status) status.textContent = offlineText()
+    applyUpdate()
+  },
+  () => {
+    reloadAfterUpdate = true
+  },
+).catch(() => {
   offline = false
 })
 

@@ -44,7 +44,7 @@ bun run build
 bun run start
 ```
 
-Der lokale Server liefert ausschließlich `dist/` unter [127.0.0.1:4173](http://127.0.0.1:4173/) aus. Nach Änderungen den Build wiederholen und für den Wechsel des Service Workers alle offenen Fenster dieser Adresse schließen. Der Build übersetzt die Browsermodule und Worker von TypeScript in JavaScript. Ein neuer Build ersetzt den generierten Ordner `dist/`. Die Originalzeichnungen liegen unter `art/` und `web/`.
+Der lokale Server liefert ausschließlich `dist/` unter [127.0.0.1:4173](http://127.0.0.1:4173/) aus. Nach Änderungen den Build wiederholen und das Spiel neu laden. Der Build übersetzt die Browsermodule und Worker von TypeScript in JavaScript. Ein neuer Build ersetzt den generierten Ordner `dist/`. Die Originalzeichnungen liegen unter `art/` und `web/`.
 
 Für einen Gerätetest mit einem im Testnetz vertrauenswürdigen Zertifikat kann der Server an eine explizite Schnittstelle gebunden werden. Der Hostname muss zum Zertifikat passen. Schlüssel außerhalb von `dist/` aufbewahren.
 
@@ -89,6 +89,8 @@ Der [Prüfbericht](docs/pruefbericht.md) enthält Ergebnisse, Grenzen und die of
 Die Spielversion folgt Semantic Versioning. Bei jeder Änderung wird die Version in `package.json` im selben Commit erhöht. Für ein Release den geprüften Commit mit einem passenden annotierten Tag versehen, zum Beispiel `git tag -a v1.0.0 -m "Busbande 1.0.0"`. Die Veröffentlichung des Release-Images startet beim Push des Tags.
 
 Ein Build am passenden Tag zeigt im Spiel und im Zahnradmenü die Release-Version, zum Beispiel `1.0.0`. Entwicklungsbuilds zeigen `-dev`. Bei lokalen Änderungen kommt `.dirty` hinzu. Bei Builds mit bekannter Revision führt die kurze Commit-ID im Spiel zum vollständigen Git-Commit. Das Verzeichnis `v-…/` wird weiterhin aus dem Build-Inhalt berechnet und dient der Offline-Aktualisierung.
+
+Busbande prüft beim Öffnen, Neuladen und Zurückkehren in den Vordergrund auf Updates. Nach vollständigem Download und erfolgreicher Prüfung aktiviert sich die neue Version auch bei weiteren offenen Fenstern. Beim Start und beim Zurückkehren wechselt das Spiel automatisch zum neuen Build, solange du noch nicht weiterspielst und der Spielstand gespeichert ist. Offene Runden können ihre bisherigen Dateien weiter offline verwenden.
 
 1. Den Inhalt von `dist/` unter einer festen HTTPS-Adresse ausliefern. Für das Spiel ist kein Anwendungsserver nötig. Die App enthält keine Konten, Analyse- oder Synchronisierungsdienste.
 2. Auf dem Host das versionierte Verzeichnis `v-…/` vollständig bereitstellen. Wasm als `application/wasm`, ES-Module als `text/javascript` und das Manifest als `application/manifest+json` ausliefern. Die Dateien in diesem Verzeichnis können langfristig unveränderlich gecacht werden.

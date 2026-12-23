@@ -6,11 +6,11 @@ import { createHash } from 'node:crypto'
 import { cp, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { chromium, type Page, type Route } from 'playwright'
+import { chromium, webkit, type Page, type Route } from 'playwright'
 import { server } from '../scripts/serve.ts'
 import type { GameSave } from './game-types.js'
 
-async function site(mount = '') {
+async function site(mount = '', engine = chromium) {
   const base = await mkdtemp(join(tmpdir(), 'busbande-'))
   onTestFinished(() => rm(base, { recursive: true, force: true }))
   const root = join(base, mount)
@@ -20,7 +20,7 @@ async function site(mount = '') {
   const host = server({ root: base })
   onTestFinished(() => host.stop(true))
   const url = new URL(mount, host.url).href
-  const browser = await chromium.launch()
+  const browser = await engine.launch()
   onTestFinished(() => browser.close())
   const context = await browser.newContext({
     viewport: { width: 390, height: 844 },
@@ -38,8 +38,7 @@ async function site(mount = '') {
   return { root, release, host, context, open, url }
 }
 
-// Recreate the release manifest from the built files. Keep the old directory
-// intact so the running client can finish its round during deployment.
+// Recreate the release manifest from the built files.
 const nextVersion = 'Version 99.0.0-test'
 async function deploy(root: string, release: string) {
   const digest = (data: string | Buffer) => createHash('sha256').update(data).digest('hex')
@@ -156,12 +155,16 @@ test('installation and offline launch stay within /busbande/ on a shared origin'
   assert.deepEqual(outside, [])
 })
 
-for (const complete of [true, false]) {
+for (const { engine, complete } of [
+  { engine: chromium, complete: true },
+  { engine: webkit, complete: true },
+  { engine: chromium, complete: false },
+]) {
   const name = complete
-    ? 'complete update waits for the last tab'
+    ? 'complete update is available with the old tab still open'
     : 'corrupt update preserves the offline release'
-  test(name, async () => {
-    const { open, root, release, context, host } = await site()
+  test(engine.name() + ' · ' + name, async () => {
+    const { open, root, release, context, host } = await site('busbande/', engine)
     const page = await open()
     const version = await ready(page, release)
     assert.match(version, /^Version \d+\.\d+\.\d+(?:-dev(?:\+g[0-9a-f]{12}(?:\.dirty)?)?)?$/)
@@ -175,6 +178,7 @@ for (const complete of [true, false]) {
     const updated = await deploy(root, release)
     // HTTP 200, but truncated after the checksums were generated.
     if (!complete) await writeFile(join(root, updated, 'mask.png'), Buffer.alloc(1))
+    await rm(join(root, release), { recursive: true })
     const next = await page.evaluateHandle(async () => {
       const registration = await navigator.serviceWorker.ready
       const started = new Promise<ServiceWorker | null>((resolve) =>
@@ -186,20 +190,71 @@ for (const complete of [true, false]) {
       return started
     })
     await page.waitForFunction((worker) => worker && worker.state !== 'installing', next)
-    assert.equal(await next.evaluate((worker) => worker?.state), complete ? 'installed' : 'redundant')
-    const waiting = await page.evaluate(async () => (await navigator.serviceWorker.ready).waiting?.state)
-    assert.equal(waiting, complete ? 'installed' : undefined)
-    assert.equal(await ready(page, release), version)
+    if (complete) await page.waitForFunction((worker) => worker?.state === 'activated', next)
+    else assert.equal(await next.evaluate((worker) => worker?.state), 'redundant')
+    assert.ok((await page.locator('script[type=module]').getAttribute('src'))?.includes(release))
     assert.deepEqual(await round(page), saved)
 
     await host.stop(true)
     await context.setOffline(true)
-    await page.close()
+    // The old document must still be able to start a new puzzle worker offline.
+    const oldWorker = await page.evaluate(async (dir) => {
+      const response = await fetch('./' + dir + '/tasks.js?old-tab', { cache: 'no-store' })
+      if (!response.ok) throw Error('Could not load the old puzzle worker: ' + response.status)
+      return response.text()
+    }, release)
+    assert.match(oldWorker, /from '.\/worker\.js'/)
     const restored = await open()
     assert.equal(await ready(restored, complete ? updated : release), complete ? nextVersion : version)
     assert.deepEqual(await round(restored), saved)
+    if (complete) {
+      await page.close()
+      await restored.close()
+      const cold = await open()
+      assert.deepEqual(await round(cold), saved)
+      await cold.tap('#skip')
+      await cold.tap('#confirmSkip')
+      await cold.waitForFunction(() => document.querySelector('#round')?.textContent === 'Runde 2')
+    }
   })
 }
+
+test('webkit · returning to the foreground installs and opens a verified update', async () => {
+  const { open, root, release } = await site('busbande/', webkit)
+  const page = await open()
+  await ready(page, release)
+  const saved = await round(page)
+  const updated = await deploy(root, release)
+  await rm(join(root, release), { recursive: true })
+  // Headless WebKit has no iOS app switcher. Deliver the foreground event to
+  // the real document and let the application do the update and reload.
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+  await page.waitForFunction(
+    (version) => document.querySelector('#play-version')?.textContent === version,
+    nextVersion,
+  )
+  await page.waitForSelector('.bus')
+  assert.equal(await ready(page, updated), nextVersion)
+  assert.deepEqual(await round(page), saved)
+})
+
+test('webkit · a normal reload checks for updates with another tab open', async () => {
+  const { open, root, release } = await site('busbande/', webkit)
+  const other = await open()
+  await ready(other, release)
+  const saved = await round(other)
+  const page = await open()
+  const updated = await deploy(root, release)
+  await rm(join(root, release), { recursive: true })
+  await page.reload()
+  await page.waitForFunction(
+    (version) => document.querySelector('#play-version')?.textContent === version,
+    nextVersion,
+  )
+  await page.waitForSelector('.bus')
+  assert.equal(await ready(page, updated), nextVersion)
+  assert.deepEqual(await round(page), saved)
+})
 
 test('interrupted first install announces offline availability only after a retry', async () => {
   const { open, context, release } = await site()
