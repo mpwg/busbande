@@ -2,11 +2,11 @@
 // retire outdated generation work when learning updates the next profile.
 let serial = 0
 function request(params, budget) {
-  const thread = new Worker(new URL('./tasks.js', import.meta.url), {type:'module'})
+  const thread = new Worker(new URL('./tasks.js', import.meta.url), { type: 'module' })
   const id = ++serial
   let cancel
   const result = new Promise((resolve, reject) => {
-    const timeout = setTimeout(()=>finish(null, 'Zeitlimit'), budget)
+    const timeout = setTimeout(() => finish(null, 'Zeitlimit'), budget)
     function finish(value, error) {
       clearTimeout(timeout)
       thread.terminate()
@@ -20,27 +20,27 @@ function request(params, budget) {
     thread.onerror = () => finish(null, 'Rätselmodul nicht geladen')
     thread.postMessage({ ...params, id })
   })
-  return {result, cancel}
+  return { result, cancel }
 }
 
 export class Puzzles {
   pending
   solver
 
-  prepare({number,tier,tutorial,recent,rules}) {
-    const key = JSON.stringify([number,tier,tutorial,recent,rules])
+  prepare({ number, tier, tutorial, recent, rules }) {
+    const key = JSON.stringify([number, tier, tutorial, recent, rules])
     if (this.pending?.key === key) return
     this.pending?.cancel()
     const seed = crypto.getRandomValues(new Uint32Array(1))[0]
-    const job = {kind:'new',seed,tier,tutorial,recent,rules}
+    const job = { kind: 'new', seed, tier, tutorial, recent, rules }
     const pending = request(job, 4000)
     this.pending = pending
     pending.key = key
     pending.result = pending.result.catch(() => {
       if (this.pending !== pending) return null
-      const easy = request({...job, simple:true}, 6000)
+      const easy = request({ ...job, simple: true }, 6000)
       pending.cancel = easy.cancel
-      return easy.result.catch(()=>null)
+      return easy.result.catch(() => null)
     })
   }
 
@@ -59,9 +59,9 @@ export class Puzzles {
       this.pending = null
     }
     this.solver?.cancel()
-    const solver = request({kind:'hint',position}, 5000)
+    const solver = request({ kind: 'hint', position }, 5000)
     this.solver = solver
-    const result = await solver.result.catch(()=>'unknown')
+    const result = await solver.result.catch(() => 'unknown')
     if (solver !== this.solver) return null
     this.solver = null
     return result

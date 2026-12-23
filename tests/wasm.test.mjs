@@ -7,33 +7,46 @@ import { chromium, webkit } from 'playwright'
 import { server } from '../scripts/serve.mjs'
 
 const native = execFileSync('cargo', ['run', '--locked', '-q', '-p', 'puzzles', '--example', 'traces'], {
-  encoding: 'utf8'
-}).trim().split('\n').map(line => JSON.parse(line))
+  encoding: 'utf8',
+})
+  .trim()
+  .split('\n')
+  .map((line) => JSON.parse(line))
 
 // Run the actual distribution modules in one fresh origin per engine. No UI,
 // service worker or live game is involved in this deterministic workload.
 for (const engine of [chromium, webkit]) {
-  test(`${engine.name()} · Wasm rules, solver and adaptive progression`, { timeout: 120_000 }, async t => {
-    const releases = (await readdir('dist')).filter(name => name.startsWith('v-'))
-    assert.equal(releases.length, 1, 'Expected one release in dist')
-    const http = server().listen(0, '127.0.0.1')
-    await once(http, 'listening')
-    const url = `http://127.0.0.1:${http.address().port}/`
-    t.after(() => http.close())
-    const browser = await engine.launch()
-    t.after(() => browser.close())
-    const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
-    await page.route(url, route => route.fulfill({ contentType: 'text/html', body: '<!doctype html>' }))
-    await page.goto(url)
-    const stats = await page.evaluate(exercise, { release: releases[0], native })
-    t.diagnostic(JSON.stringify(stats))
-    assert.equal(stats.wins, 108)
-    assert.deepEqual(stats.byTier, [6, 6, 6, 6, 6, 6, 6, 5, 61])
-    assert.equal(stats.nativeRounds, 10)
-    assert.equal(stats.intros, 7)
-    assert.ok(stats.masked > 0)
-    assert.equal(stats.fallbacks, 0)
-  })
+  test(
+    `${engine.name()} · Wasm rules, solver and adaptive progression`,
+    { timeout: 120_000 },
+    async (t) => {
+      const releases = (await readdir('dist')).filter((name) => name.startsWith('v-'))
+      assert.equal(releases.length, 1, 'Expected one release in dist')
+      const http = server().listen(0, '127.0.0.1')
+      await once(http, 'listening')
+      const url = `http://127.0.0.1:${http.address().port}/`
+      t.after(() => http.close())
+      const browser = await engine.launch()
+      t.after(() => browser.close())
+      const page = await browser.newPage({
+        viewport: { width: 390, height: 844 },
+        isMobile: true,
+        hasTouch: true,
+      })
+      await page.route(url, (route) =>
+        route.fulfill({ contentType: 'text/html', body: '<!doctype html>' }),
+      )
+      await page.goto(url)
+      const stats = await page.evaluate(exercise, { release: releases[0], native })
+      t.diagnostic(JSON.stringify(stats))
+      assert.equal(stats.wins, 108)
+      assert.deepEqual(stats.byTier, [6, 6, 6, 6, 6, 6, 6, 5, 61])
+      assert.equal(stats.nativeRounds, 10)
+      assert.equal(stats.intros, 7)
+      assert.ok(stats.masked > 0)
+      assert.equal(stats.fallbacks, 0)
+    },
+  )
 }
 
 async function exercise({ release, native }) {
@@ -49,17 +62,28 @@ async function exercise({ release, native }) {
   function equal(a, b) {
     if (a === b) return true
     if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false
-    return Array.isArray(a) === Array.isArray(b) && Object.keys(a).length === Object.keys(b).length &&
-      Object.keys(a).every(key => equal(a[key], b[key]))
+    return (
+      Array.isArray(a) === Array.isArray(b) &&
+      Object.keys(a).length === Object.keys(b).length &&
+      Object.keys(a).every((key) => equal(a[key], b[key]))
+    )
   }
 
   const stats = {
-    byTier: Array(9).fill(0), intros: 0, masked: 0, fallbacks: 0, moves: 0, nativeRounds: 0, nativeMoves: 0
+    byTier: Array(9).fill(0),
+    intros: 0,
+    masked: 0,
+    fallbacks: 0,
+    moves: 0,
+    nativeRounds: 0,
+    nativeMoves: 0,
   }
 
   function solve(game, reference) {
     const moves = []
-    const { round: { state: start } } = JSON.parse(game.save())
+    const {
+      round: { state: start },
+    } = JSON.parse(game.save())
     if (reference) check(equal(start, reference.start), 'generator differs from native Rust')
     let boarded = 0
     for (;;) {
@@ -67,7 +91,7 @@ async function exercise({ release, native }) {
       // The private state goes to the solver, never to the public projection.
       const state = JSON.parse(game.save()).round.state
       const { hidden, queue, ...open } = state
-      const visible = queue.map((color, i) => hidden.includes(i) ? null : color)
+      const visible = queue.map((color, i) => (hidden.includes(i) ? null : color))
       const outcome = queue.length ? 'playing' : 'won'
       check(equal(view, { ...open, queue: visible, outcome }), `public view at turn ${turn}`)
       check(turn === moves.length, 'unexpected move count')
@@ -78,12 +102,15 @@ async function exercise({ release, native }) {
       if (outcome === 'won') break
       check(turn < start.buses.length, 'solver made no progress')
       const id = Number(advice(JSON.stringify(state)))
-      check(view.buses.some(bus => bus.id === id) && !blocks[id], `illegal advice after [${moves}]`)
+      check(view.buses.some((bus) => bus.id === id) && !blocks[id], `illegal advice after [${moves}]`)
       const { events } = JSON.parse(game.select(number, turn, id))
       check(events?.[0]?.type === 'exit', `move ${id} rejected`)
       if (reference) {
         const step = reference.steps[turn]
-        check(step?.id === id && equal(step.events, events), `different native hint or events at ${turn}`)
+        check(
+          step?.id === id && equal(step.events, events),
+          `different native hint or events at ${turn}`,
+        )
       }
       for (const e of events) {
         if (e.type === 'board') check(e.color === start.queue[boarded++], 'passenger skipped the queue')
@@ -108,7 +135,7 @@ async function exercise({ release, native }) {
   }
 
   // Match crates/web's one_bay_restart_tips_and_exactly_one_win.
-  const example = native.find(trace => trace.seed === null)
+  const example = native.find((trace) => trace.seed === null)
   const two = fixture(example.start)
   for (let attempt = 0; attempt < 2; attempt++) {
     check(two.request_hint() == null, 'premature hint')
@@ -124,13 +151,29 @@ async function exercise({ release, native }) {
 
   // Same hidden worlds and trace as crates/puzzles/tests/fairness.rs.
   const bus = (id, x, y, color) => ({
-    id, x, y, dir: 'up', color, capacity: 3, pair: null, gate: null, key: null, light: null
+    id,
+    x,
+    y,
+    dir: 'up',
+    color,
+    capacity: 3,
+    pair: null,
+    gate: null,
+    key: null,
+    light: null,
   })
   const yard = {
-    width: 3, height: 4, slots: 2, phase: false, parked: [],
-    buses: [bus(1, 0, 0, 0), bus(2, 0, 2, 2), bus(3, 2, 0, 4), bus(4, 2, 2, 2)]
+    width: 3,
+    height: 4,
+    slots: 2,
+    phase: false,
+    parked: [],
+    buses: [bus(1, 0, 0, 0), bus(2, 0, 2, 2), bus(3, 2, 0, 4), bus(4, 2, 2, 2)],
   }
-  for (const [a, b] of [[0, 4], [4, 0]]) {
+  for (const [a, b] of [
+    [0, 4],
+    [4, 0],
+  ]) {
     const fair = fixture({ ...yard, queue: [2, 2, 2, a, b, 0, 0, 4, 4, 2, 2, 2], hidden: [3, 4] })
     check(equal(solve(fair), [1, 2, 3, 4]), 'solution depends on hidden information')
     fair.free()
@@ -151,7 +194,7 @@ async function exercise({ release, native }) {
 
   // Reserve seeds 0–8 for the first ordinary game of each tier. Progress
   // through the real skill model without modifying the saved profile.
-  const references = new Map(native.filter(r => r.seed !== null).map(r => [r.tier, r]))
+  const references = new Map(native.filter((r) => r.seed !== null).map((r) => [r.tier, r]))
   let nextSeed = references.size
   const times = []
   const started = performance.now()
@@ -184,7 +227,7 @@ async function exercise({ release, native }) {
   game.free()
   stats.elapsedMs = Math.round(performance.now() - started)
   times.sort((a, b) => a - b)
-  const percentile = p => Number(times[Math.ceil(times.length * p) - 1].toFixed(2))
+  const percentile = (p) => Number(times[Math.ceil(times.length * p) - 1].toFixed(2))
   stats.generationMs = { p50: percentile(0.5), p95: percentile(0.95), max: percentile(1) }
   return stats
 }

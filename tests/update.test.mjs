@@ -9,124 +9,147 @@ import { chromium } from 'playwright'
 import { server } from '../scripts/serve.mjs'
 
 async function site(t) {
-  const root=await mkdtemp(join(tmpdir(),'busbande-'))
-  t.after(()=>rm(root,{recursive:true,force:true}))
-  await cp('dist',root,{recursive:true})
-  const release=(await readdir(root)).find(name=>name.startsWith('v-'))
-  const host=server(root).listen(0,'127.0.0.1')
-  await once(host,'listening')
-  t.after(()=>{ if (host.listening) host.close() })
-  const url='http://127.0.0.1:'+host.address().port+'/'
-  const browser=await chromium.launch()
-  t.after(()=>browser.close())
-  const context=await browser.newContext({
-    viewport:{width:390,height:844},isMobile:true,hasTouch:true,reducedMotion:'reduce'
+  const root = await mkdtemp(join(tmpdir(), 'busbande-'))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  await cp('dist', root, { recursive: true })
+  const release = (await readdir(root)).find((name) => name.startsWith('v-'))
+  const host = server(root).listen(0, '127.0.0.1')
+  await once(host, 'listening')
+  t.after(() => {
+    if (host.listening) host.close()
+  })
+  const url = 'http://127.0.0.1:' + host.address().port + '/'
+  const browser = await chromium.launch()
+  t.after(() => browser.close())
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+    reducedMotion: 'reduce',
   })
   context.setDefaultTimeout(10000)
   async function open() {
-    const page=await context.newPage()
+    const page = await context.newPage()
     await page.goto(url)
     await page.waitForSelector('.bus')
     return page
   }
-  return {root,release,host,context,open}
+  return { root, release, host, context, open }
 }
 
 // Recreate the release manifest from the built files. Keep the old directory
 // intact so the running client can finish its round during deployment.
-async function deploy(root,release) {
-  const digest=data=>createHash('sha256').update(data).digest('hex')
-  const updated='v-'+digest(release+'-update').slice(0,14)
-  const dir=join(root,updated)
-  await cp(join(root,release),dir,{recursive:true})
-  await appendFile(join(dir,'style.css'),'\n/* second release */\n')
-  const html=(await readFile(join(root,'index.html'),'utf8')).replaceAll(release,updated)
-  const files={}
-  for (const name of await readdir(dir)) files[updated+'/'+name]=digest(await readFile(join(dir,name)))
-  files['index.html']=digest(html)
-  const worker=await readFile(join(root,'sw.js'),'utf8')
-  await writeFile(join(root,'index.html'),html)
-  await writeFile(join(root,'sw.js'),worker.replaceAll(release,updated)
-    .replace(/^const files = .+$/m,'const files = '+JSON.stringify(files)))
+async function deploy(root, release) {
+  const digest = (data) => createHash('sha256').update(data).digest('hex')
+  const updated = 'v-' + digest(release + '-update').slice(0, 14)
+  const dir = join(root, updated)
+  await cp(join(root, release), dir, { recursive: true })
+  await appendFile(join(dir, 'style.css'), '\n/* second release */\n')
+  const html = (await readFile(join(root, 'index.html'), 'utf8')).replaceAll(release, updated)
+  const files = {}
+  for (const name of await readdir(dir))
+    files[updated + '/' + name] = digest(await readFile(join(dir, name)))
+  files['index.html'] = digest(html)
+  const worker = await readFile(join(root, 'sw.js'), 'utf8')
+  await writeFile(join(root, 'index.html'), html)
+  await writeFile(
+    join(root, 'sw.js'),
+    worker
+      .replaceAll(release, updated)
+      .replace(/^const files = .+$/m, 'const files = ' + JSON.stringify(files)),
+  )
   return updated
 }
 
-async function ready(page,release) {
-  const main=await page.locator('script[type=module]').getAttribute('src')
-  assert.ok(main.endsWith('/'+release+'/main.js'),main)
+async function ready(page, release) {
+  const main = await page.locator('script[type=module]').getAttribute('src')
+  assert.ok(main.endsWith('/' + release + '/main.js'), main)
   await page.tap('#options')
-  await page.waitForFunction(()=>document.querySelector('#offline')?.textContent.startsWith('Alle'))
+  await page.waitForFunction(() => document.querySelector('#offline')?.textContent.startsWith('Alle'))
   await page.tap('#close')
 }
 
 async function round(page) {
-  return page.evaluate(async()=>{
-    const main=document.querySelector('script[type=module]').src
-    const {LocalGame}=await import(new URL('storage.js',main))
-    const store=new LocalGame()
-    const {snapshot}=await store.open()
+  return page.evaluate(async () => {
+    const main = document.querySelector('script[type=module]').src
+    const { LocalGame } = await import(new URL('storage.js', main))
+    const store = new LocalGame()
+    const { snapshot } = await store.open()
     store.db.close()
-    const labels=Array.from(document.querySelectorAll('.bus,.bay,#queue [aria-label]'),
-      el=>[el.dataset.bus,el.ariaLabel])
-    return {snapshot:JSON.parse(snapshot),labels}
+    const labels = Array.from(document.querySelectorAll('.bus,.bay,#queue [aria-label]'), (el) => [
+      el.dataset.bus,
+      el.ariaLabel,
+    ])
+    return { snapshot: JSON.parse(snapshot), labels }
   })
 }
 
-for (const complete of [true,false]) {
-  const name=complete ? 'complete update waits for the last tab' : 'corrupt update preserves the offline release'
-  test(name,{timeout:30000},async t=>{
-    const {open,root,release,context,host}=await site(t)
-    const page=await open()
-    await ready(page,release)
-    const bus=page.locator('.bus[aria-label*="Ausfahrt frei"]').first()
-    const id=await bus.getAttribute('data-bus')
+for (const complete of [true, false]) {
+  const name = complete
+    ? 'complete update waits for the last tab'
+    : 'corrupt update preserves the offline release'
+  test(name, { timeout: 30000 }, async (t) => {
+    const { open, root, release, context, host } = await site(t)
+    const page = await open()
+    await ready(page, release)
+    const bus = page.locator('.bus[aria-label*="Ausfahrt frei"]').first()
+    const id = await bus.getAttribute('data-bus')
     await bus.tap()
-    await page.waitForSelector('[data-bus="'+id+'"]',{state:'detached'})
-    const saved=await round(page)
-    assert.deepEqual(saved.snapshot.round.moves,[Number(id)])
+    await page.waitForSelector('[data-bus="' + id + '"]', { state: 'detached' })
+    const saved = await round(page)
+    assert.deepEqual(saved.snapshot.round.moves, [Number(id)])
 
-    const updated=await deploy(root,release)
+    const updated = await deploy(root, release)
     // HTTP 200, but truncated after the checksums were generated.
-    if (!complete) await writeFile(join(root,updated,'mask.png'),Buffer.alloc(1))
-    const next=await page.evaluateHandle(async()=>{
-      const registration=await navigator.serviceWorker.ready
-      const started=new Promise(resolve=>registration.addEventListener('updatefound',
-        ()=>resolve(registration.installing),{once:true}))
+    if (!complete) await writeFile(join(root, updated, 'mask.png'), Buffer.alloc(1))
+    const next = await page.evaluateHandle(async () => {
+      const registration = await navigator.serviceWorker.ready
+      const started = new Promise((resolve) =>
+        registration.addEventListener('updatefound', () => resolve(registration.installing), {
+          once: true,
+        }),
+      )
       await registration.update()
       return started
     })
-    await page.waitForFunction(worker=>worker.state!=='installing',next)
-    assert.equal(await next.evaluate(worker=>worker.state),complete ? 'installed' : 'redundant')
-    const waiting=await page.evaluate(async()=>(await navigator.serviceWorker.ready).waiting?.state)
-    assert.equal(waiting,complete ? 'installed' : undefined)
-    await ready(page,release)
-    assert.deepEqual(await round(page),saved)
+    await page.waitForFunction((worker) => worker.state !== 'installing', next)
+    assert.equal(await next.evaluate((worker) => worker.state), complete ? 'installed' : 'redundant')
+    const waiting = await page.evaluate(async () => (await navigator.serviceWorker.ready).waiting?.state)
+    assert.equal(waiting, complete ? 'installed' : undefined)
+    await ready(page, release)
+    assert.deepEqual(await round(page), saved)
 
     host.close()
     host.closeAllConnections()
     await context.setOffline(true)
     await page.close()
-    const restored=await open()
-    await ready(restored,complete ? updated : release)
-    assert.deepEqual(await round(restored),saved)
+    const restored = await open()
+    await ready(restored, complete ? updated : release)
+    assert.deepEqual(await round(restored), saved)
   })
 }
 
-test('interrupted first install announces offline availability only after a retry',{timeout:30000},async t=>{
-  const {open,context,release}=await site(t)
-  const pending=Promise.withResolvers()
-  await context.route('**/mask.png',route=>pending.resolve(route),{times:1})
-  const page=await open()
-  await page.tap('#options')
-  const route=await pending.promise
-  const installing=await page.evaluateHandle(async()=>(await navigator.serviceWorker.getRegistration()).installing)
-  assert.match(await page.locator('#offline').innerText(),/noch nicht bestätigt/)
-  await route.abort('connectionreset')
-  await page.waitForFunction(worker=>worker.state==='redundant',installing)
-  assert.equal(await page.evaluate(()=>navigator.serviceWorker.getRegistration()),undefined)
-  assert.equal(await page.evaluate(()=>navigator.serviceWorker.controller),null)
-  assert.match(await page.locator('#offline').innerText(),/noch nicht bestätigt/)
-  await page.reload()
-  await page.waitForSelector('.bus')
-  await ready(page,release)
-})
+test(
+  'interrupted first install announces offline availability only after a retry',
+  { timeout: 30000 },
+  async (t) => {
+    const { open, context, release } = await site(t)
+    const pending = Promise.withResolvers()
+    await context.route('**/mask.png', (route) => pending.resolve(route), { times: 1 })
+    const page = await open()
+    await page.tap('#options')
+    const route = await pending.promise
+    const installing = await page.evaluateHandle(
+      async () => (await navigator.serviceWorker.getRegistration()).installing,
+    )
+    assert.match(await page.locator('#offline').innerText(), /noch nicht bestätigt/)
+    await route.abort('connectionreset')
+    await page.waitForFunction((worker) => worker.state === 'redundant', installing)
+    assert.equal(await page.evaluate(() => navigator.serviceWorker.getRegistration()), undefined)
+    assert.equal(await page.evaluate(() => navigator.serviceWorker.controller), null)
+    assert.match(await page.locator('#offline').innerText(), /noch nicht bestätigt/)
+    await page.reload()
+    await page.waitForSelector('.bus')
+    await ready(page, release)
+  },
+)
