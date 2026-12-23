@@ -27,13 +27,17 @@ jobs:
           docker run -d --name busbande-test --read-only --tmpfs /tmp \
             --cap-drop ALL --security-opt no-new-privileges -p 127.0.0.1:8080:8080 busbande:test
           url=http://127.0.0.1:8080
-          curl --fail --silent --show-error --retry 5 --retry-connrefused "$url/" -o index.html
+          curl --fail --silent --show-error --retry 8 --retry-all-errors --retry-delay 1 "$url/" -o index.html
           grep -q '<title>Busbande' index.html
           release=$(grep -oE 'v-[a-f0-9]{14}' index.html | sort -u)
           curl -fsSI "$url/$release/web_bg.wasm" | grep -qi '^content-type: application/wasm'
           curl -fsSI "$url/$release/game.webmanifest" | grep -qi '^content-type: application/manifest+json'
           curl -fsSI "$url/sw.js" | grep -qi '^cache-control: no-cache'
-          curl -fsS "$url/$release/main.js" | grep -Fq "https://github.com/mpwg/busbande/tree/$GITHUB_SHA"
+          curl -fsS "$url/$release/main.js" -o main.js
+          grep -Fq "https://github.com/mpwg/busbande/tree/$GITHUB_SHA" main.js
+      - name: Containerprotokoll bei fehlgeschlagenem Starttest
+        if: failure()
+        run: docker logs busbande-test || true
       - name: Testcontainer entfernen
         if: always()
         run: docker rm -f busbande-test || true
