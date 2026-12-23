@@ -69,6 +69,15 @@ fn introductions_isolate_exactly_one_new_rule() {
                 std::array::from_fn(|i| i + 1 == tier as usize)
             );
             assert!((7..=8).contains(&game.state.buses().len()));
+            let directions: BTreeSet<_> = game.state.buses().iter().map(|b| b.dir as u8).collect();
+            assert_eq!(directions.len(), 4);
+            assert!(game.state.legal_moves().count() >= 2);
+            assert!(
+                game.state
+                    .buses()
+                    .iter()
+                    .any(|b| game.state.block(b.id).is_some())
+            );
             assert!(
                 game.state
                     .legal_moves()

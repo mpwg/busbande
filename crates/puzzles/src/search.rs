@@ -22,9 +22,7 @@ pub fn prove(state: &State, budget: u32) -> Hint {
     if !state.validate() {
         return Hint::Unknown;
     }
-    Search::new(budget)
-        .solve(state.view())
-        .unwrap_or(Hint::Unknown)
+    Search::new(budget).check(state)
 }
 
 /// A mask conceals individual people. Knowing seat totals lets players infer
@@ -114,7 +112,7 @@ impl Search {
             self.remaining = self.remaining.checked_sub(1).ok_or(Unproven)?;
             world.play(id).map_err(|_| Unproven)?;
             let next = world.view();
-            if next.outcome != Outcome::Won && self.solve(next)? == Hint::Restart {
+            if next.outcome != Outcome::Won && !matches!(self.solve(next)?, Hint::Move(_)) {
                 return Ok(false);
             }
             if !next_order(&mut order) {

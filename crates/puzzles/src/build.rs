@@ -109,7 +109,7 @@ impl Spec {
                 _ => (7, 7, 13 + rng.index(2)),
             }
         };
-        let slots = if features.pair && (tier < 7 || rng.index(3) == 0) {
+        let slots = if features.pair && (tutorial || rng.index(5) == 0) {
             3
         } else {
             2
@@ -215,7 +215,7 @@ fn construct(rng: &mut Random, spec: Spec) -> Option<(State, Vec<u8>)> {
     for i in (0..count).rev() {
         let after = &buses[i + 1..];
         let partner = pair == Some(i);
-        let mut options = vec![];
+        let mut best = None;
         for dir in [Dir::Up, Dir::Right, Dir::Down, Dir::Left] {
             let mut candidate = Bus { dir, ..buses[i] };
             let (w, h) = candidate.size();
@@ -241,11 +241,13 @@ fn construct(rng: &mut Random, spec: Spec) -> Option<(State, Vec<u8>)> {
                     let score = i32::from(missing) * 55
                         + blocks.min(2) as i32 * (if spec.tutorial { 9 } else { 26 })
                         + rng.index(100) as i32;
-                    options.push((score, candidate));
+                    if best.is_none_or(|(old, _)| score > old) {
+                        best = Some((score, candidate));
+                    }
                 }
             }
         }
-        buses[i] = options.into_iter().max_by_key(|(score, _)| *score)?.1;
+        buses[i] = best?.1;
     }
     // Assign visible IDs by geometry, never by the hidden construction path.
     let mut positions: Vec<_> = (0..count).collect();
@@ -257,7 +259,7 @@ fn construct(rng: &mut Random, spec: Spec) -> Option<(State, Vec<u8>)> {
         buses[i].pair = Some(buses[i + 1].id);
         buses[i + 1].pair = Some(buses[i].id);
     }
-    add_locks(rng, &mut buses, features, pair)?;
+    add_locks(rng, &mut buses, spec, pair)?;
     let (queue, hidden) = passengers(rng, &buses, pair, spec)?;
     let solution = buses
         .iter()
@@ -274,12 +276,8 @@ fn construct(rng: &mut Random, spec: Spec) -> Option<(State, Vec<u8>)> {
 
 /// Locks refer to earlier exits. A coupled move counts as exactly one turn.
 /// Avoid stacking badges on the same roof, especially on small displays.
-fn add_locks(
-    rng: &mut Random,
-    buses: &mut [Bus],
-    features: Features,
-    pair: Option<usize>,
-) -> Option<()> {
+fn add_locks(rng: &mut Random, buses: &mut [Bus], spec: Spec, pair: Option<usize>) -> Option<()> {
+    let features = spec.features;
     let mut available: Vec<_> = (0..buses.len())
         .filter(|&i| buses[i].pair.is_none())
         .collect();
@@ -288,10 +286,24 @@ fn add_locks(
         if !use_lock {
             continue;
         }
-        let a = available.pop()?;
-        let b = available.pop()?;
-        let source = buses[a.min(b)].id;
-        let target = &mut buses[a.max(b)];
+        // Prefer a target whose physical lane would be free without the
+        // barrier. Otherwise the player might never notice the new rule.
+        let (source, target) = available
+            .iter()
+            .flat_map(|&target| {
+                available
+                    .iter()
+                    .copied()
+                    .filter(move |&i| i < target)
+                    .map(move |i| (i, target))
+            })
+            .max_by_key(|&(_, target)| {
+                let b = buses[target];
+                b.obstacle(spec.width, spec.height, buses).is_none()
+            })?;
+        available.retain(|&i| i != source && i != target);
+        let source = buses[source].id;
+        let target = &mut buses[target];
         if is_key {
             target.key = Some(source);
         } else {
@@ -377,19 +389,34 @@ fn assess(state: &State, solution: &[u8], spec: Spec, budget: &mut u32) -> Optio
     for b in state.buses() {
         masks |= 1u8 << (b.dir as u8);
     }
-    if masks.count_ones() < 3 {
+    if masks.count_ones() < 3 || (spec.tutorial && masks.count_ones() < 4) {
         return None;
     }
     let mut decisions = 0;
+    let mut lookahead = 0;
     for &id in solution {
-        let legal = replay.legal_moves().count();
-        if legal > 1 {
+        if replay.legal_moves().nth(1).is_some() {
             decisions += 1;
+            // If no matching bus can leave now, several available exits
+            // compete for a free slot. Reward these planning opportunities
+            // at higher skills and make them rarer during introductions.
+            if !replay.legal_moves().any(|id| {
+                let b = replay.bus(id).unwrap();
+                Some(b.color) == replay.front()
+                    || b.pair.and_then(|p| replay.bus(p)).map(|p| p.color) == replay.front()
+            }) {
+                lookahead += 1;
+            }
         }
         replay.play(id).ok()?;
         peak = peak.max(replay.parked().len());
     }
-    if replay.outcome() != Outcome::Won || decisions == 0 {
+    let legal = state.legal_moves().count();
+    let blocked = solution.len() - legal;
+    if replay.outcome() != Outcome::Won || decisions == 0 || blocked == 0 {
+        return None;
+    }
+    if spec.tutorial && legal < 2 {
         return None;
     }
     let limit = (*budget).min(4_000);
@@ -399,17 +426,17 @@ fn assess(state: &State, solution: &[u8], spec: Spec, budget: &mut u32) -> Optio
         *budget -= search.spent(limit);
         return None;
     }
-    let legal = state.legal_moves().count();
-    let blocked = solution.len() - legal;
     let options = search.choices(state);
     *budget -= search.spent(limit);
     let visual = 10 * masks.count_ones() as i32;
     let freedom = options.map_or(0, |(_, safe)| safe as i32);
     let forks = options.map_or(0, |(total, safe)| (total - safe) as i32);
-    let score = if spec.tutorial || spec.tier == 0 {
-        visual + 4 * freedom + blocked.min(3) as i32 - 3 * forks
+    let score = if spec.tutorial {
+        visual + 4 * freedom + blocked.min(3) as i32 - 3 * forks - 5 * lookahead
     } else {
+        let target = i32::from(spec.tier) / 2;
         visual + 2 * blocked as i32 + 3 * forks + decisions + 2 * peak as i32
+            - 7 * (lookahead - target).abs()
     };
     Some(score)
 }
@@ -420,6 +447,8 @@ pub fn fallback(seed: u32) -> Generated {
     let mut rng = Random(seed);
     let mut lanes = [0, 1, 2, 3, 4, 5];
     rng.shuffle(&mut lanes);
+    let mut palette = [0, 1, 2, 3, 4, 5];
+    rng.shuffle(&mut palette);
     let mut buses = vec![];
     let mut queue = vec![];
     for (i, &x) in lanes.iter().enumerate() {
@@ -428,14 +457,24 @@ pub fn fallback(seed: u32) -> Generated {
         } else {
             Dir::Down
         };
-        let color = rng.index(COLORS as usize) as u8;
+        let color = palette[i];
         buses.push(Bus::new(i as u8 + 1, x, rng.index(4) as u8, dir, color, 3));
         queue.extend([color; 3]);
     }
+    buses.sort_by_key(|b| (b.y, b.x));
+    for (i, bus) in buses.iter_mut().enumerate() {
+        bus.id = i as u8 + 1;
+    }
     let state = State::new(6, 5, 2, buses, queue, vec![]);
     let mut confirmed = state.clone();
-    for b in state.buses() {
-        confirmed.play(b.id).expect("independent lanes");
+    while let Some(color) = confirmed.front() {
+        let id = confirmed
+            .buses()
+            .iter()
+            .find(|b| b.color == color)
+            .unwrap()
+            .id;
+        confirmed.play(id).expect("independent lanes");
     }
     assert_eq!(confirmed.outcome(), Outcome::Won);
     assert!(matches!(prove(&state, 128), Hint::Move(_)));
