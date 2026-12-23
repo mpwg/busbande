@@ -20,7 +20,8 @@ scope.addEventListener('install', (event) => {
     (async () => {
       const responses = await Promise.all(
         Object.entries(files).map(async ([name, expected]) => {
-          const response = await fetch(url(name), { cache: 'no-store' })
+          // Static hosts may redirect index.html to the canonical directory URL.
+          const response = await fetch(name === 'index.html' ? root : url(name), { cache: 'no-store' })
           if (!response.ok) throw Error(name)
           const bytes = await response.clone().arrayBuffer()
           const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))

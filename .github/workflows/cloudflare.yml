@@ -1,0 +1,52 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+name: Cloudflare-Release
+
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+
+concurrency:
+  group: cloudflare-production
+  queue: max
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      RELEASE_TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26'
+          package-manager-cache: false
+      - name: Quellcode-Commit ermitteln
+        run: echo "SOURCE_REVISION=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+      - name: Release bauen und prüfen
+        run: |
+          bun install --frozen-lockfile
+          bun --bun playwright install --with-deps chromium webkit
+          bun run check
+          bun run test
+      - name: Vorherige Spielressourcen übernehmen
+        run: bun scripts/cloudflare.ts --retain-live-assets
+      - name: Bei Cloudflare veröffentlichen
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: npm exec --yes --package cf@1.4.0 -- cf deploy ./target/cloudflare --tag "$RELEASE_TAG"
+      - name: Veröffentlichung über HTTPS prüfen
+        run: |
+          for attempt in 1 2 3 4 5 6; do
+            if bun scripts/cloudflare.ts --verify; then exit 0; fi
+            if [ "$attempt" -lt 6 ]; then sleep 10; fi
+          done
+          exit 1

@@ -4,5 +4,6 @@ inspiration/*
 .DS_Store
 /target/
 /dist/
+/.cloudflare/
 /node_modules/
 /test-results/

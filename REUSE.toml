@@ -3,5 +3,5 @@
 version = 1
 
 [[annotations]]
-path = [".prettierrc", "package.json", "bun.lock", "tsconfig.json", "renovate.json", "web/game.webmanifest", "web/tsconfig*.json", "docs/*.png"]
+path = [".prettierrc", "package.json", "bun.lock", "tsconfig.json", "renovate.json", "web/game.webmanifest", "web/tsconfig*.json", "docs/*.png", "cloudflare/_headers"]
 SPDX-License-Identifier = "AGPL-3.0-or-later"

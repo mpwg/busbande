@@ -10,11 +10,11 @@ Ein Buspuzzle im Hochformat für Safari auf iOS 27 und aktuelles Chrome auf Andr
 
 ## Auf dem iPhone installieren
 
-Öffne [games.gehri.stream/busbande/](https://games.gehri.stream/busbande/) in Safari oder scanne den QR-Code. Wähle **Teilen → Zum Home-Bildschirm → Als Web-App öffnen → Hinzufügen**. Starte die App über das neue Symbol. Warte vor dem ersten Offline-Spiel, bis die Einstellungen die Offline-Verfügbarkeit bestätigen.
+Öffne [games.gehri.xyz/busbande/](https://games.gehri.xyz/busbande/) in Safari oder scanne den QR-Code. Wähle **Teilen → Zum Home-Bildschirm → Als Web-App öffnen → Hinzufügen**. Starte die App über das neue Symbol. Warte vor dem ersten Offline-Spiel, bis die Einstellungen die Offline-Verfügbarkeit bestätigen.
 
 ![QR-Code zum öffentlichen Spiel](docs/iphone.png)
 
-Die öffentliche Adresse liefert ausschließlich die statischen Dateien der PWA aus dem Unraid-Container über Cloudflare. Versionierte Dateien bleiben cachebar. Startdokument und Service Worker werden am Edge nicht zwischengespeichert.
+Cloudflare Workers Static Assets liefert die PWA unter dieser Adresse aus. Nach dem Domainwechsel beginnt dort ein neuer lokaler Spielstand. Versionierte Dateien bleiben cachebar. Startdokument und Service Worker werden bei erneuter Verwendung überprüft.
 
 ## Spielen
 
@@ -86,7 +86,9 @@ Der [Prüfbericht](docs/pruefbericht.md) enthält Ergebnisse, Grenzen und die of
 
 ## Auslieferung und Updates
 
-Die Spielversion folgt Semantic Versioning. Bei jeder Änderung wird die Version in `package.json` im selben Commit erhöht. Für ein Release den geprüften Commit mit einem passenden annotierten Tag versehen, zum Beispiel `git tag -a v1.0.0 -m "Busbande 1.0.0"`. Die Veröffentlichung des Release-Images startet beim Push des Tags.
+Die Spielversion folgt Semantic Versioning. Bei jeder Änderung wird die Version in `package.json` im selben Commit erhöht. Für ein Release den geprüften Commit mit einem passenden annotierten Tag versehen, zum Beispiel `git tag -a v1.2.0 -m "Busbande 1.2.0"`. Beim Push des Tags startet GitHub Actions die Veröffentlichung der Website und des Release-Images.
+
+Der [Cloudflare-Workflow](.github/workflows/cloudflare.yml) baut und prüft das Release, übernimmt die versionierten Dateien der zuvor ausgelieferten Version und veröffentlicht das Paket auf `games.gehri.xyz/busbande/`. Anschließend vergleicht er alle neuen Dateien über HTTPS mit dem Build und prüft Cache-Header sowie die MIME-Typen für Wasm und das Manifest. Der Workflow nutzt das GitHub-Secret `CLOUDFLARE_API_TOKEN` und die Repository-Variable `CLOUDFLARE_ACCOUNT_ID`.
 
 Ein Build am passenden Tag zeigt im Spiel und im Zahnradmenü die Release-Version, zum Beispiel `1.0.0`. Entwicklungsbuilds zeigen `-dev`. Bei lokalen Änderungen kommt `.dirty` hinzu. Bei Builds mit bekannter Revision führt die kurze Commit-ID im Spiel zum vollständigen Git-Commit. Das Verzeichnis `v-…/` wird weiterhin aus dem Build-Inhalt berechnet und dient der Offline-Aktualisierung.
 
@@ -97,6 +99,8 @@ Busbande prüft beim Öffnen, Neuladen und Zurückkehren in den Vordergrund auf 
 3. `index.html` und `sw.js` gemeinsam umschalten und mit `Cache-Control: no-cache` ausliefern. Die Dateien bytegenau erhalten. Der Service Worker prüft die SHA-256-Werte beim Download. Ältere Versionsordner während der Übergangszeit erreichbar halten.
 4. Eine Runde spielen und in den Einstellungen die Offline-Bereitschaft prüfen. Alle Fenster schließen und im Flugmodus erneut öffnen. Auf dem iPhone vor der ersten eigentlichen Runde in Safari über „Teilen“ zum Home-Bildschirm hinzufügen. Unter Android die Installationsoption in Chrome verwenden.
 5. Für einen Rücksprung das zuvor archivierte Paket unter derselben Adresse aktivieren. Vorher die Kompatibilität der Regel- und Speicherformate prüfen. Format 1 unterstützt Regelversion 1. Bei einer inkompatiblen Version bleibt der bestehende Stand erhalten. Änderungen am Format brauchen einen getesteten Migrationspfad.
+
+Für einen Rücksprung der öffentlichen Website steht die vorige Bereitstellung im Cloudflare-Worker `busbande` zur Verfügung. Vor dem Rücksprung die Kompatibilität der Regel- und Speicherformate prüfen.
 
 Die Schriftarten Lilita One und Nunito werden lokal ausgeliefert. Ihre Lizenztexte liegen bei den Webdateien. Ein Build übernimmt keine Dateien aus `inspiration/`.
 
