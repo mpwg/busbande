@@ -44,7 +44,7 @@ npm run build
 npm start
 ```
 
-Der lokale Server liefert ausschließlich `dist/` unter [127.0.0.1:4173](http://127.0.0.1:4173/) aus. Nach Änderungen den Build wiederholen und für den Wechsel des Service Workers alle offenen Fenster dieser Adresse schließen. Ein neuer Build ersetzt den generierten Ordner `dist/`. Die Originalzeichnungen liegen unter `art/` und `web/`.
+Der lokale Server liefert ausschließlich `dist/` unter [127.0.0.1:4173](http://127.0.0.1:4173/) aus. Nach Änderungen den Build wiederholen und für den Wechsel des Service Workers alle offenen Fenster dieser Adresse schließen. Der Build übersetzt die Browsermodule und Worker von TypeScript in JavaScript. Ein neuer Build ersetzt den generierten Ordner `dist/`. Die Originalzeichnungen liegen unter `art/` und `web/`.
 
 Für einen Gerätetest mit einem im Testnetz vertrauenswürdigen Zertifikat kann der Server an eine explizite Schnittstelle gebunden werden. Der Hostname muss zum Zertifikat passen. Schlüssel außerhalb von `dist/` aufbewahren.
 
@@ -71,11 +71,11 @@ Der [Prüfbericht](docs/pruefbericht.md) enthält Ergebnisse, Grenzen und die of
 | --- | --- |
 | `crates/rules` | Rust-Regeln, Hindernisse, Platzvergabe, Einstieg, Ereignisse und sichtbare Ansicht |
 | `crates/puzzles` | Konstruktion aus einer Fahrreihenfolge, Fairnessbeweis, Tipps, Vergleich der letzten Rätsel |
-| `crates/worker`, `web/tasks.js` | Eigenes Wasm-Modul im Web Worker für Erzeugung und Prüfung |
+| `crates/worker`, `web/tasks.ts` | Eigenes Wasm-Modul im Web Worker für Erzeugung und Prüfung |
 | `crates/web` | Rust-Sitzung, Einstellungen, Wertung und Prüfung des gespeicherten Zustands durch Wiederholung der Züge |
 | `crates/render` | Eigener wgpu-Renderer mit WGSL, WebGPU und WebGL 2 als Ersatz |
-| `web/board.js` | Positionen, Animationen, HTML-Schaltflächen, sichtbare und vorlesbare Beschriftungen |
-| `web/main.js`, `web/storage.js`, `web/sw.js` | Spielfluss, IndexedDB und Offlinebetrieb |
+| `web/board.ts` | Positionen, Animationen, HTML-Schaltflächen, sichtbare und vorlesbare Beschriftungen |
+| `web/main.ts`, `web/storage.ts`, `web/sw.ts` | Spielfluss, IndexedDB und Offlinebetrieb |
 | `scripts/` | Wasm-Build, Grafikatlas, Icons, versionierte Webdateien und lokaler Testserver |
 
 **Fairness.** Der Prüfer rekonstruiert aus den freien Sitzen und der sichtbaren Schlange alle verbleibenden Farbmöglichkeiten. Solange sie gleich aussehen, muss derselbe Zug für jede Möglichkeit eine sichere Fortsetzung erlauben. Sobald sich die sichtbaren Ergebnisse unterscheiden, darf die Strategie verzweigen. Bei erschöpftem Suchbudget wird ein Entwurf verworfen. Auch der einfachere Ersatz durchläuft eine Prüfung. Ein Spieler kann weiterhin einen ungünstigen Zug machen und verlieren.

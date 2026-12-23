@@ -19,11 +19,16 @@ const drawings = {
   go: '<circle cx="20" cy="20" r="17" fill="#41c887"/><path d="M11 19l7 7 11-13" stroke-width="5"/>',
   cup: '<path fill="#ffc632" d="M10 7H2Q2 21 15 21h10Q38 21 38 7h-8M10 3h20v10q0 11-7 12v6h6v6H11v-6h6v-6q-7-1-7-12Z"/>',
 }
-export function icon(name) {
+export type Icon = keyof typeof drawings
+
+export function icon(name: Icon) {
   return (
     '<svg viewBox="0 0 40 40" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round">' +
     drawings[name] +
     '</svg>'
   )
 }
-for (const el of document.querySelectorAll('[data-icon]')) el.innerHTML = icon(el.dataset.icon)
+for (const el of document.querySelectorAll<HTMLElement>('[data-icon]')) {
+  const name = el.dataset.icon
+  if (name && Object.hasOwn(drawings, name)) el.innerHTML = icon(name as Icon)
+}

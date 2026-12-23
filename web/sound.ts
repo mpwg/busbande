@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-let context
+let context: AudioContext | undefined
 export function unlock() {
   try {
     context ??= new AudioContext()
@@ -19,19 +19,22 @@ const tunes = {
   tip: [784, 988],
   go: [392, 494],
 }
-export function ring(name) {
+export type Sound = keyof typeof tunes
+
+export function ring(name: Sound) {
   if (!context || context.state !== 'running') return
+  const audio = context
   const length = name === 'board' ? 0.075 : 0.14
   tunes[name].forEach((frequency, i) => {
-    const t = context.currentTime + i * length * 0.7
-    const osc = context.createOscillator(),
-      gain = context.createGain()
+    const t = audio.currentTime + i * length * 0.7
+    const osc = audio.createOscillator(),
+      gain = audio.createGain()
     osc.type = 'sine'
     osc.frequency.value = frequency
     gain.gain.setValueAtTime(0.0001, t)
     gain.gain.exponentialRampToValueAtTime(0.075, t + 0.012)
     gain.gain.exponentialRampToValueAtTime(0.0001, t + length)
-    osc.connect(gain).connect(context.destination)
+    osc.connect(gain).connect(audio.destination)
     osc.start(t)
     osc.stop(t + length + 0.01)
   })

@@ -1,14 +1,25 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+// Substituted with the release's file digests during the build.
+declare const __FILES__: Record<string, string>
+
+interface RoutingInstallEvent extends ExtendableEvent {
+  addRoutes?(rule: {
+    condition: { urlPattern: URLPattern; requestMethod: string }
+    source: { cacheName: string }
+  }): Promise<void>
+}
+
+const scope = self as ServiceWorkerGlobalScope & typeof globalThis
 const release = '__RELEASE__'
 const files = __FILES__
-const root = self.registration.scope
+const root = scope.registration.scope
 const prefix = 'busbande:' + root + ':'
 const current = prefix + release
-const url = (name) => new URL(name, root).href
+const url = (name: string) => new URL(name, root).href
 
 // Only activate a complete release. The previous worker continues to control open rounds.
-self.addEventListener('install', (event) => {
+scope.addEventListener('install', (event: RoutingInstallEvent) => {
   if (event.addRoutes) {
     event
       .addRoutes({
@@ -34,17 +45,17 @@ self.addEventListener('install', (event) => {
     })(),
   )
 })
-self.addEventListener('activate', (event) =>
+scope.addEventListener('activate', (event) =>
   event.waitUntil(
     (async () => {
       for (const key of await caches.keys()) {
         if (key.startsWith(prefix) && key !== current) await caches.delete(key)
       }
-      await self.clients.claim()
+      await scope.clients.claim()
     })(),
   ),
 )
-self.addEventListener('message', (event) => {
+scope.addEventListener('message', (event) => {
   if (event.data !== 'offline') return
   event.waitUntil(
     (async () => {
@@ -54,7 +65,7 @@ self.addEventListener('message', (event) => {
     })(),
   )
 })
-self.addEventListener('fetch', (event) => {
+scope.addEventListener('fetch', (event) => {
   const { request } = event
   if (request.method !== 'GET' || !request.url.startsWith(root)) return
   const path = new URL(request.url)

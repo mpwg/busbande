@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { readFile, mkdir, writeFile, readdir, copyFile, rename, rm } from 'node:fs/promises'
+import { readFile, mkdir, writeFile, readdir, copyFile, rename, rm, unlink } from 'node:fs/promises'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { compileArt } from './sprites.mjs'
 
+const checkOnly = process.argv.includes('--check')
 const read = (path) => readFile(path, 'utf8')
 const { version: gameVersion } = JSON.parse(await read('package.json'))
 if (typeof gameVersion !== 'string' || !/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(gameVersion)) {
@@ -71,25 +72,32 @@ const dir = out + '/assets'
 await rm(out, { force: true, recursive: true })
 await mkdir(dir, { recursive: true })
 for (const name of ['web', 'render', 'worker']) {
+  run(bindgen, '--target', 'web', '--out-dir', dir, 'target/' + target + '/release/' + name + '.wasm')
+}
+for (const config of ['web/tsconfig.json', 'web/tsconfig.worker.json']) {
   run(
-    bindgen,
-    '--target',
-    'web',
-    '--no-typescript',
-    '--out-dir',
-    dir,
-    'target/' + target + '/release/' + name + '.wasm',
+    process.execPath,
+    'node_modules/typescript/bin/tsc',
+    '--project',
+    config,
+    ...(checkOnly ? ['--noEmit'] : []),
   )
 }
+if (checkOnly) {
+  await rm(out, { force: true, recursive: true })
+  process.exit(0)
+}
+for (const file of await readdir(dir)) {
+  if (file.endsWith('.d.ts')) await unlink(dir + '/' + file)
+}
+const main = (await read(dir + '/main.js'))
+  .replaceAll('__SOURCE_REVISION__', sourceRevision)
+  .replaceAll('__GAME_VERSION__', displayedVersion)
+await writeFile(dir + '/main.js', main)
+const sw = await read(dir + '/sw.js')
+await unlink(dir + '/sw.js')
 for (const file of await readdir('web')) {
-  if (['index.html', 'sw.js'].includes(file)) continue
-  if (file === 'main.js') {
-    const main = (await read('web/main.js'))
-      .replaceAll('__SOURCE_REVISION__', sourceRevision)
-      .replaceAll('__GAME_VERSION__', displayedVersion)
-    await writeFile(dir + '/main.js', main)
-    continue
-  }
+  if (file === 'index.html' || file.endsWith('.ts') || file.endsWith('.json')) continue
   await copyFile('web/' + file, dir + '/' + file)
 }
 for (const [family, weight] of [
@@ -108,7 +116,6 @@ const digest = (data) => createHash('sha256').update(data).digest('hex')
 const hashes = {}
 for (const file of (await readdir(dir)).sort()) hashes[file] = digest(await readFile(dir + '/' + file))
 const template = await read('web/index.html')
-const sw = await read('web/sw.js')
 const release = 'v-' + digest(JSON.stringify(hashes) + template + sw).slice(0, 14)
 await rename(dir, out + '/' + release)
 const html = template.replaceAll('__RELEASE__', release)

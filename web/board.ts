@@ -1,23 +1,36 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import init, { createRenderer } from './render.js'
+import init, { createRenderer, type Renderer } from './render.js'
 import { atlas } from './atlas.js'
-import { icon } from './icons.js'
+import { icon, type Icon } from './icons.js'
+import { element as $ } from './dom.js'
+import type { Block, Bus, MoveEvent, ParkedBus, Snapshot, View } from './game-types.js'
+import type { Sound } from './sound.js'
+
+interface Box {
+  x: number
+  y: number
+  w: number
+  h: number
+}
+
+type AnimatedEvent =
+  Extract<MoveEvent, { type: 'exit' | 'board' | 'depart' }> | { type: 'arrive'; id: number }
+type Motion = AnimatedEvent & { t: number }
 
 const directions = { up: 'oben', right: 'rechts', down: 'unten', left: 'links' }
 const degrees = { up: 270, right: 0, down: 90, left: 180 }
-const $ = (id) => document.getElementById(id)
-const find = (all, id) => all.find((b) => b.id === id)
-const vertical = (b) => b.dir === 'up' || b.dir === 'down'
-const cells = (b) => (b.capacity === 6 ? 3 : 2)
-const byPosition = (a, b) => a.y - b.y || a.x - b.x
+const find = <T extends { id: number }>(all: T[], id: number) => all.find((b) => b.id === id)
+const vertical = (b: Bus) => b.dir === 'up' || b.dir === 'down'
+const cells = (b: Pick<Bus, 'capacity'>) => (b.capacity === 6 ? 3 : 2)
+const byPosition = (a: Bus, b: Bus) => a.y - b.y || a.x - b.x
 
-export function group(c, symbols = true) {
+export function group(c: number | null | undefined, symbols = true) {
   if (c == null) return 'verdeckt'
   return atlas.names[c] + (symbols ? ' · ' + atlas.signs[c] : '')
 }
 
-export function passenger(c, symbols, i) {
+export function passenger(c: number | null, symbols: boolean, i: number) {
   const tile = document.createElement('span')
   tile.className = 'person'
   tile.setAttribute('role', 'listitem')
@@ -29,7 +42,7 @@ export function passenger(c, symbols, i) {
   return tile
 }
 
-export function describe(b, symbols) {
+export function describe(b: Bus, symbols: boolean) {
   return (
     group(b.color, symbols) +
     ', nach ' +
@@ -41,8 +54,8 @@ export function describe(b, symbols) {
   )
 }
 
-export function reason(block, s) {
-  const bus = find(s.view.buses, block.id)
+export function reason(block: Block, s: Snapshot) {
+  const bus = 'id' in block ? find(s.view.buses, block.id) : undefined
   const name = bus ? describe(bus, s.settings.symbols) : ''
   switch (block.type) {
     case 'busy':
@@ -62,16 +75,16 @@ export function reason(block, s) {
   }
 }
 
-function features(b, view, symbols) {
-  const badges = []
-  if (b.pair != null) {
-    const other = find(view.buses, b.pair)
+function features(b: Bus, view: View, symbols: boolean) {
+  const badges: [Icon, string, string][] = []
+  const other = b.pair != null ? find(view.buses, b.pair) : undefined
+  if (other) {
     badges.push([
       'pair',
-      b.id < b.pair ? '1' : '2',
+      b.id < other.id ? '1' : '2',
       'Gekoppelt mit ' +
         describe(other, symbols) +
-        (b.id < b.pair ? ', fährt zuerst' : ', fährt danach'),
+        (b.id < other.id ? ', fährt zuerst' : ', fährt danach'),
     ])
   }
   if (b.light != null) badges.push(b.light === view.phase ? ['go', '', 'Grün'] : ['stop', '', 'Rot'])
@@ -82,10 +95,10 @@ function features(b, view, symbols) {
   return badges
 }
 
-function tween(ms, paint) {
-  return new Promise((resolve) => {
+function tween(ms: number, paint: (progress: number) => void) {
+  return new Promise<void>((resolve) => {
     const start = performance.now()
-    const frame = (time) => {
+    const frame = (time: number) => {
       const t = Math.max(0, Math.min(1, (time - start) / ms))
       paint(t)
       if (t === 1) resolve()
@@ -96,14 +109,26 @@ function tween(ms, paint) {
 }
 
 export class Board {
-  constructor(onTap, fail) {
-    this.tap = onTap
-    this.fail = fail
-    this.canvas = $('surface')
+  private canvas = $('surface', HTMLCanvasElement)
+  private gpu: Renderer | null = null
+  private motion: Motion | null = null
+  private buttons = new Map<number, HTMLButtonElement>()
+  private pixels!: Uint8Array
+  private connecting = false
+  private bounds!: DOMRect
+  private yard!: Box
+  private slots!: Box[]
+  private front!: Box
+  private snapshot!: Snapshot
+  private view!: View
+  private timer?: number
+  private retryFrame = 0
+
+  constructor(
+    private readonly tap: (snapshot: Snapshot, id: number) => Promise<void>,
+    private readonly fail: (error: unknown) => void,
+  ) {
     this.watchLoss()
-    this.gpu = null
-    this.motion = null
-    this.buttons = new Map()
   }
 
   watchLoss() {
@@ -114,24 +139,25 @@ export class Board {
 
   async start() {
     const image = new Image()
-    image.src = new URL('./atlas.png', import.meta.url)
+    image.src = new URL('./atlas.png', import.meta.url).href
     await Promise.all([init(), image.decode()])
     const src = document.createElement('canvas')
     src.width = atlas.width
     src.height = atlas.height
     const ctx = src.getContext('2d')
+    if (!ctx) throw Error('Canvas 2D nicht verfügbar')
     ctx.drawImage(image, 0, 0)
     this.pixels = new Uint8Array(ctx.getImageData(0, 0, src.width, src.height).data.buffer)
     await this.connect()
-    this.observer = new ResizeObserver(() => this.resize())
-    for (const id of ['scene', 'grid', 'road']) this.observer.observe($(id))
+    const observer = new ResizeObserver(() => this.resize())
+    for (const id of ['scene', 'grid', 'road']) observer.observe($(id))
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden) this.resize()
     })
     window.addEventListener('pageshow', () => this.resize())
   }
 
-  async connect(retry = false) {
+  async connect(retry = false): Promise<void> {
     if (this.connecting) return
     this.connecting = true
     try {
@@ -169,7 +195,7 @@ export class Board {
   measure() {
     if (!this.bounds) return
     this.bounds = $('scene').getBoundingClientRect()
-    const box = (el) => {
+    const box = (el: Element) => {
       const r = el.getBoundingClientRect()
       return {
         x: r.x - this.bounds.x + r.width / 2,
@@ -189,7 +215,7 @@ export class Board {
       symbols = this.snapshot.settings.symbols
     $('queue').replaceChildren(...line.map((c, i) => passenger(c, symbols, i)))
     $('queue').scrollLeft = 0
-    $('count').textContent = line.length
+    $('count').textContent = String(line.length)
     $('people').setAttribute('aria-label', line.length + ' Fahrgäste, ganze Warteschlange anzeigen')
   }
 
@@ -235,7 +261,7 @@ export class Board {
     this.measure()
   }
 
-  show(s) {
+  show(s: Snapshot) {
     this.snapshot = s
     this.view = structuredClone(s.view)
     this.motion = null
@@ -254,7 +280,7 @@ export class Board {
       const target = document.createElement('button')
       this.buttons.set(b.id, target)
       target.className = 'bus'
-      target.dataset.bus = b.id
+      target.dataset.bus = String(b.id)
       target.dataset.dir = b.dir
       if (vertical(b)) target.dataset.vertical = ''
       Object.assign(target.style, {
@@ -286,15 +312,15 @@ export class Board {
     this.draw()
   }
 
-  focus(id) {
+  focus(id: number) {
     const next = Array.from(this.buttons).find(([key]) => !this.snapshot.blocks[key])
     const target = this.buttons.get(id) || next?.[1] || this.buttons.values().next().value
     target?.focus({ preventScroll: true })
   }
 
-  highlight(id, tip = false) {
+  highlight(id: number | null, tip = false) {
     for (const target of this.buttons.values()) target.classList.remove('hinted', 'obstacle')
-    const target = this.buttons.get(id)
+    const target = id === null ? undefined : this.buttons.get(id)
     if (!target) return
     target.classList.add(tip ? 'hinted' : 'obstacle')
     clearTimeout(this.timer)
@@ -303,12 +329,19 @@ export class Board {
 
   draw() {
     if (!this.gpu || !this.view) return
-    const batch = [],
+    const batch: number[] = [],
       symbols = this.snapshot.settings.symbols
     const { x, y, w, h } = this.yard
     const unit = w / this.view.width
     const move = this.motion
-    const bus = (b, cx, cy, scale, angle, opacity = 1) => {
+    const bus = (
+      b: Bus | ParkedBus,
+      cx: number,
+      cy: number,
+      scale: number,
+      angle: number,
+      opacity = 1,
+    ) => {
       const sprite = atlas.sprites['bus-' + [b.color, b.capacity, symbols ? angle : -1].join('-')]
       batch.push(cx, cy, scale * cells(b), scale, (angle * Math.PI) / 180, ...sprite, opacity)
     }
@@ -367,22 +400,23 @@ export class Board {
     this.connect(true).catch(this.fail)
   }
 
-  async animate(events, sound) {
+  async animate(events: MoveEvent[], sound: (name: Sound) => void) {
     const v = this.view
     $('queue').scrollLeft = 0
-    const play = (event, ms) =>
+    const play = (event: AnimatedEvent, ms: number) =>
       tween(ms, (t) => {
         this.motion = { ...event, t }
         this.draw()
       })
     for (const event of events) {
-      const { id, slot, type } = event
-      switch (type) {
+      switch (event.type) {
         case 'exit': {
+          const { id, slot } = event
           const b = find(v.buses, id)
           const target = this.buttons.get(id)
+          if (!b || !target) break
           target.disabled = true
-          target.style.opacity = 0
+          target.style.opacity = '0'
           await play(event, 215)
           v.buses.splice(v.buses.indexOf(b), 1)
           v.parked.push({ ...b, slot, filled: 0 })
@@ -394,23 +428,29 @@ export class Board {
           v.queue[0] = event.color
           this.queue()
           break
-        case 'board':
+        case 'board': {
           v.queue.shift()
           this.queue()
           sound('board')
           await play(event, 105)
-          find(v.parked, id).filled++
+          const parked = find(v.parked, event.id)
+          if (parked) parked.filled++
           this.bays()
           break
-        case 'depart':
+        }
+        case 'depart': {
           sound('leave')
           await play(event, 180)
-          v.parked.splice(v.parked.indexOf(find(v.parked, id)), 1)
+          const index = v.parked.findIndex((bus) => bus.id === event.id)
+          if (index >= 0) v.parked.splice(index, 1)
           this.bays()
           break
-        case 'unlock':
-          this.buttons.get(id).firstChild.hidden = true
+        }
+        case 'unlock': {
+          const badges = this.buttons.get(event.id)?.firstElementChild
+          if (badges instanceof HTMLElement) badges.hidden = true
           break
+        }
       }
       this.motion = null
     }
