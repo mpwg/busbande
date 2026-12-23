@@ -169,3 +169,50 @@ test('interrupted animation, duplicate input and graphics recovery',async t=>{
   assert.equal(saved.round.state.parked.length,0)
   assert.equal(await page.locator('.bus').count(),2-saved.round.moves.length)
 })
+
+test('incompatible save is preserved until explicit restoration of its backup',async t=>{
+  const {page}=await open(t,chromium)
+  await fixture(page)
+  const start=await current(page)
+  await page.tap(blue)
+  await page.waitForSelector(blue,{state:'detached'})
+  await page.evaluate(async()=>{
+    const {LocalGame}=await import(new URL('storage.js',document.querySelector('script').src))
+    const local=new LocalGame()
+    const {snapshot,previous}=await local.open()
+    const tx=local.db.transaction('session','readwrite')
+    tx.objectStore('session').put({
+      revision:local.revision,snapshot:JSON.stringify({...JSON.parse(snapshot),format:999}),previous
+    },'current')
+    await new Promise(resolve=>tx.oncomplete=resolve)
+    local.db.close()
+  })
+  await page.reload()
+  await page.waitForSelector('dialog[open]')
+  assert.equal((await current(page)).format,999)
+  await page.getByText('Vorherigen Stand wiederherstellen').click()
+  await page.waitForSelector(blue)
+  assert.deepEqual(await current(page),start)
+})
+
+test('Safari installation notice and graphics fallback with a real context loss',async t=>{
+  const {page}=await open(t,chromium,{userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 27_0 like Mac OS X) AppleWebKit/605.1.15 Version/27.0 Mobile/15E148 Safari/604.1'})
+  await page.getByText('Im Browser spielen').click()
+  await page.reload()
+  await page.waitForSelector('.bus')
+  assert.equal(await page.locator('dialog[open]').count(),0)
+  const before=await current(page)
+  const lost=await page.evaluate(()=>{
+    const canvas=document.querySelector('#surface')
+    if(canvas.dataset.backend!=='webgl2')return false
+    const ext=canvas.getContext('webgl2').getExtension('WEBGL_lose_context')
+    if(!ext)return false
+    canvas.dataset.original='true'
+    ext.loseContext()
+    return true
+  })
+  if(lost) {
+    await page.waitForSelector('#surface[data-backend]:not([data-original])')
+    assert.deepEqual(await current(page),before)
+  } else t.diagnostic('GL loss injection not available on the selected graphics backend')
+})
