@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 import init, { Game } from './web.js'
 import { Board, describe, group, passenger, reason } from './board.js'
 import { Puzzles } from './puzzles.js'
@@ -356,7 +358,8 @@ function options() {
       '<p id="offline">' +
       offlineText() +
       '</p>' +
-      '<p>Dein Spielstand bleibt lokal. Beim Löschen der Websitedaten geht er verloren. Die installierte App und der Browser können getrennte Spielstände haben.</p>',
+      '<p>Dein Spielstand bleibt lokal. Beim Löschen der Websitedaten geht er verloren. Die installierte App und der Browser können getrennte Spielstände haben.</p>' +
+      '<p><a href="https://github.com/mpwg/busbande/tree/__SOURCE_REVISION__" target="_blank" rel="noopener noreferrer">Quellcode (AGPL-3.0-or-later)</a></p>',
   )
   $('symbols').checked = settings.symbols
   $('sound').checked = settings.sound

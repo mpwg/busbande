@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 //! Deterministic rules shared by play, level construction, proofs and hints.
 //! Only a settled State is persisted. View and Event contain no future secrets.
 

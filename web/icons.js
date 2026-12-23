@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 // Compact drawn controls, using the same ink as the vehicles.
 const drawings = {
   settings:

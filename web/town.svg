@@ -1,3 +1,5 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+
 <svg viewBox="0 0 640 164" width="640" height="164" xmlns="http://www.w3.org/2000/svg" stroke-linecap="round" stroke-linejoin="round">
 <defs>
  <g id="cloud" fill="#ffffec"><path d="M1 22Q1 12 16 13Q23 -5 43 2Q54 3 58 16Q70 8 81 20L91 22Z"/><path d="M22 28h44" fill="none" stroke="#fff" stroke-width="3"/></g>

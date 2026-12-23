@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 use crate::{Hint, prove, search::Search};
 use rules::{Bus, COLORS, Dir, Outcome, State};
 use serde::{Deserialize, Serialize};

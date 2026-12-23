@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 // All geometry is in hundredths of the bus height or passenger tile.
 // The atlas rasterizer can scale the standalone SVGs to its own density.
 const INK = '#201d2d'

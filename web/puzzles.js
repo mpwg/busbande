@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 // The solver is CPU-bound. Give hints their own interruptible worker, and
 // retire outdated generation work when learning updates the next profile.
 let serial = 0

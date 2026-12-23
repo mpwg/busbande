@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 // Coordinates are in logical scene units and atlas pixels. Keep the viewport
 // independent of the canvas's physical resolution and the device pixel ratio.
 @group(0) @binding(0) var<uniform> sizes: vec4f;

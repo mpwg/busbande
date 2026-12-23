@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 import { readFile, mkdir, writeFile, readdir, copyFile, rename, rm } from 'node:fs/promises'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
@@ -31,8 +33,17 @@ for (const name of ['web', 'render', 'worker']) {
   )
 }
 const read = (path) => readFile(path, 'utf8')
+const sourceRevision = process.env.SOURCE_REVISION ?? 'main'
+if (sourceRevision !== 'main' && !/^[a-f0-9]{40}$/.test(sourceRevision)) {
+  throw new Error('SOURCE_REVISION muss main oder ein vollständiger Git-Commit sein.')
+}
 for (const file of await readdir('web')) {
   if (['index.html', 'sw.js'].includes(file)) continue
+  if (file === 'main.js') {
+    const main = (await read('web/main.js')).replaceAll('__SOURCE_REVISION__', sourceRevision)
+    await writeFile(dir + '/main.js', main)
+    continue
+  }
   await copyFile('web/' + file, dir + '/' + file)
 }
 for (const [family, weight] of [

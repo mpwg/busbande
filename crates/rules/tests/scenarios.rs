@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 use rules::{Block, Bus, Dir::*, Event, Outcome, State};
 use serde_json::json;
 

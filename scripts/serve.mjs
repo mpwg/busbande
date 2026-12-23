@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 import { createServer } from 'node:http'
 import { createServer as createTLS } from 'node:https'
 import { readFile } from 'node:fs/promises'

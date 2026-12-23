@@ -1,3 +1,5 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+
 # Prüfbericht für Busbande
 
 **Stand 23. Dezember 2026** · Build `v-d6ab22816f458c` · Regelversion 1 · Speicherformat 1

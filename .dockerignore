@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+*
+!Cargo.toml
+!Cargo.lock
+!rust-toolchain.toml
+!package.json
+!package-lock.json
+!crates/
+!scripts/
+!art/
+!web/
+!Caddyfile
+!LICENSE.md

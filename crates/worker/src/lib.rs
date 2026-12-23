@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 //! Dedicated Wasm instance for generation and the no-guess proof.
 use puzzles::{Hint, fallback, generate_for, hint};
 use rules::{RULE_VERSION, State};

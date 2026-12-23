@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 //! Reproducible native workload, independent of browser timing.
 //! cargo test --release -p puzzles --test series -- --ignored --nocapture
 use puzzles::{Hint, generate_for, hint};

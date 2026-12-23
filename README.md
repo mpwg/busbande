@@ -1,3 +1,5 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+
 # Busbande
 
 Ein Buspuzzle im Hochformat für Safari auf iOS 27 und aktuelles Chrome auf Android. Das Spiel läuft als installierbare PWA. Alle Rätsel, Tipps und Spielstände entstehen auf dem Gerät.
@@ -23,6 +25,16 @@ Die sechs Sonderregeln erscheinen schrittweise. Kurze und lange Busse haben drei
 Das Zahnrad öffnet Einstellungen für Symbole, Klänge und Bewegung. Ein Fragezeichen öffnet die Spielregeln. Nach zwei Niederlagen gibt es kostenlose Tipps. Neustart stellt dasselbe Rätsel wieder her. Überspringen zählt weder als Sieg noch für die Anpassung der Schwierigkeit.
 
 ## Lokal starten
+
+Das [offizielle Container-Image](https://github.com/mpwg/busbande/pkgs/container/busbande) steht für Linux auf AMD64 und ARM64 bereit. GitHub Actions veröffentlicht Builds von `main` als `latest` und unter `sha-<vollständiger Commit>`.
+
+```sh
+docker run --rm -p 127.0.0.1:8080:8080 ghcr.io/mpwg/busbande:latest
+```
+
+Das Spiel ist dann unter [localhost:8080](http://localhost:8080/) erreichbar. Für den Zugriff von anderen Geräten die PWA über einen HTTPS-Reverse-Proxy bereitstellen.
+
+### Aus dem Quellcode starten
 
 Für den Entwicklungsrechner sind Node.js 26 mit npm, rustup und ein Systemlinker vorgesehen. Rustup verwendet die in `rust-toolchain.toml` festgelegte Toolchain samt WebAssembly-Ziel. Der erste Build installiert die passende wasm-bindgen-CLI lokal unter `target/tools/`. Dieser Schritt kann einige Minuten dauern.
 
@@ -81,3 +93,7 @@ Der [Prüfbericht](docs/pruefbericht.md) enthält Ergebnisse, Grenzen und die of
 5. Für einen Rücksprung das zuvor archivierte Paket unter derselben Adresse aktivieren. Vorher die Kompatibilität der Regel- und Speicherformate prüfen. Format 1 unterstützt Regelversion 1. Bei einer inkompatiblen Version bleibt der bestehende Stand erhalten. Änderungen am Format brauchen einen getesteten Migrationspfad.
 
 Die Schriftarten Lilita One und Nunito werden lokal ausgeliefert. Ihre Lizenztexte liegen bei den Webdateien. Ein Build übernimmt keine Dateien aus `inspiration/`.
+
+## Lizenz
+
+Busbande steht unter der [GNU Affero General Public License, Version 3 oder später](LICENSE.md) (`AGPL-3.0-or-later`). In den Spieleinstellungen führt der Quellcode-Link bei veröffentlichten Images zum Commit des laufenden Builds.

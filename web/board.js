@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 import init, { createRenderer } from './render.js'
 import { atlas } from './atlas.js'
 import { icon } from './icons.js'

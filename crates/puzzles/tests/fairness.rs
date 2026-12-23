@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 use puzzles::{Hint, hint, prove};
 use rules::{Bus, Dir, Outcome, State};
 

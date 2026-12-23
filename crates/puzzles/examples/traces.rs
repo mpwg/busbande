@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 //! Native reference for tests/wasm.test.mjs. Each JSON line records a full
 //! round, including the private state (test data only), view and animations.
 use puzzles::{Hint, generate, hint};

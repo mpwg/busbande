@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 import { test } from 'node:test'
 import { createHash, X509Certificate } from 'node:crypto'
 import assert from 'node:assert/strict'

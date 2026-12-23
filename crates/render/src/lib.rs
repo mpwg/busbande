@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 //! Browser renderer for the scene's ordered sprite list. Atlas pixels arrive as
 //! straight-alpha RGBA, matching canvas getImageData(). All coordinates have a
 //! top-left origin and a positive Y axis pointing down.

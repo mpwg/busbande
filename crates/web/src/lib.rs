@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 //! Saved sessions own the hidden queue. Only project() goes to UI and rendering.
 //! Successful moves always settle completely before a snapshot can be taken.
 use rules::{Outcome, RULE_VERSION, State};

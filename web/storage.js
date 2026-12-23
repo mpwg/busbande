@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 // A write is complete only after the transaction commits. The previous good
 // snapshot stays available for explicit recovery and future schema migrations.
 export class LocalGame {

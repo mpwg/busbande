@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 use puzzles::{Generated, Hint, fallback, fingerprint, generate, generate_for, hint, prove};
 use rules::{Outcome, State};
 use std::collections::BTreeSet;

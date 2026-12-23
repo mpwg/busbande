@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 import init, { generate, advice } from './worker.js'
 
 const ready = init()

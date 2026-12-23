@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 const release = '__RELEASE__'
 const files = __FILES__
 const root = self.registration.scope

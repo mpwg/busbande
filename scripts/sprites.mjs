@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 import sharp from 'sharp'
 import { readFile, writeFile, copyFile } from 'node:fs/promises'
 import { bus, person, COLORS, COLOR_NAMES, SIGN_NAMES } from '../art/sprites.js'
