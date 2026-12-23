@@ -7,11 +7,11 @@ edition = "2024"
 crate-type = ["cdylib", "rlib"]
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
-bytemuck = "1"
+bytemuck = "1.25.2"
 wasm-bindgen.workspace = true
 wasm-bindgen-futures.workspace = true
 web-sys = { workspace = true, features = ["HtmlCanvasElement", "Event", "EventTarget", "console"] }
-wgpu = { version = "30.0.2", default-features = false, features = ["std", "wgsl", "webgpu", "webgl"] }
+wgpu = { version = "31.0.1", default-features = false, features = ["std", "wgsl", "webgpu", "webgl"] }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
-naga = { version = "30.0.2", features = ["wgsl-in", "glsl-out"] }
+naga = { version = "31.0.1", features = ["wgsl-in", "glsl-out"] }
