@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { once } from 'node:events'
-import { appendFile, cp, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
+import { cp, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { chromium } from 'playwright'
@@ -42,12 +42,17 @@ async function site(t, mount = '') {
 
 // Recreate the release manifest from the built files. Keep the old directory
 // intact so the running client can finish its round during deployment.
+const nextVersion = 'Version 99.0.0-test'
 async function deploy(root, release) {
   const digest = (data) => createHash('sha256').update(data).digest('hex')
   const updated = 'v-' + digest(release + '-update').slice(0, 14)
   const dir = join(root, updated)
   await cp(join(root, release), dir, { recursive: true })
-  await appendFile(join(dir, 'style.css'), '\n/* second release */\n')
+  const main = join(dir, 'main.js')
+  await writeFile(
+    main,
+    (await readFile(main, 'utf8')).replace(/(id="game-version">)[^<]+/, '$1' + nextVersion),
+  )
   const html = (await readFile(join(root, 'index.html'), 'utf8')).replaceAll(release, updated)
   const files = {}
   for (const name of await readdir(dir))
@@ -69,7 +74,11 @@ async function ready(page, release) {
   assert.ok(main.endsWith('/' + release + '/main.js'), main)
   await page.tap('#options')
   await page.waitForFunction(() => document.querySelector('#offline')?.textContent.startsWith('Alle'))
+  const label = page.locator('#game-version')
+  assert.ok(await label.isVisible())
+  const version = await label.innerText()
   await page.tap('#close')
+  return version
 }
 
 async function round(page) {
@@ -132,7 +141,8 @@ for (const complete of [true, false]) {
   test(name, { timeout: 30000 }, async (t) => {
     const { open, root, release, context, host } = await site(t)
     const page = await open()
-    await ready(page, release)
+    const version = await ready(page, release)
+    assert.match(version, /^Version \d+\.\d+\.\d+(?:-dev(?:\+g[0-9a-f]{12}(?:\.dirty)?)?)?$/)
     const bus = page.locator('.bus[aria-label*="Ausfahrt frei"]').first()
     const id = await bus.getAttribute('data-bus')
     await bus.tap()
@@ -157,7 +167,7 @@ for (const complete of [true, false]) {
     assert.equal(await next.evaluate((worker) => worker.state), complete ? 'installed' : 'redundant')
     const waiting = await page.evaluate(async () => (await navigator.serviceWorker.ready).waiting?.state)
     assert.equal(waiting, complete ? 'installed' : undefined)
-    await ready(page, release)
+    assert.equal(await ready(page, release), version)
     assert.deepEqual(await round(page), saved)
 
     host.close()
@@ -165,7 +175,7 @@ for (const complete of [true, false]) {
     await context.setOffline(true)
     await page.close()
     const restored = await open()
-    await ready(restored, complete ? updated : release)
+    assert.equal(await ready(restored, complete ? updated : release), complete ? nextVersion : version)
     assert.deepEqual(await round(restored), saved)
   })
 }

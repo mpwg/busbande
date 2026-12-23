@@ -5,6 +5,7 @@ name: Docker-Image
 on:
   push:
     branches: [main]
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
   pull_request:
   workflow_dispatch:
 
@@ -15,15 +16,20 @@ concurrency:
 jobs:
   docker:
     runs-on: ubuntu-latest
+    env:
+      RELEASE_TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
     permissions:
       contents: read
       packages: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Quellcode-Commit ermitteln
+        run: echo "SOURCE_REVISION=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - name: Linux-Image bauen und starten
         run: |
-          docker buildx build --load --build-arg SOURCE_REVISION="$GITHUB_SHA" -t busbande:test .
+          docker buildx build --load --build-arg SOURCE_REVISION="$SOURCE_REVISION" \
+            --build-arg RELEASE_TAG="$RELEASE_TAG" -t busbande:test .
           docker run -d --name busbande-test --read-only --tmpfs /tmp \
             --cap-drop ALL --security-opt no-new-privileges -p 127.0.0.1:8080:8080 busbande:test
           url=http://127.0.0.1:8080
@@ -34,7 +40,12 @@ jobs:
           curl -fsSI "$url/$release/game.webmanifest" | grep -qi '^content-type: application/manifest+json'
           curl -fsSI "$url/sw.js" | grep -qi '^cache-control: no-cache'
           curl -fsS "$url/$release/main.js" -o main.js
-          grep -Fq "https://github.com/mpwg/busbande/tree/$GITHUB_SHA" main.js
+          grep -Fq "https://github.com/mpwg/busbande/tree/$SOURCE_REVISION" main.js
+          if [[ -n "$RELEASE_TAG" ]]; then
+            grep -Fq "Version ${RELEASE_TAG#v}</span>" main.js
+          else
+            grep -Fq -- "-dev+g${SOURCE_REVISION:0:12}</span>" main.js
+          fi
       - name: Containerprotokoll bei fehlgeschlagenem Starttest
         if: failure()
         run: docker logs busbande-test || true
@@ -42,12 +53,17 @@ jobs:
         if: always()
         run: docker rm -f busbande-test || true
       - name: Image in GHCR veröffentlichen
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref_type == 'tag')
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          if [[ -n "$RELEASE_TAG" ]]; then
+            tags=(-t "$image:$RELEASE_TAG")
+          else
+            tags=(-t "$image:latest" -t "$image:sha-$SOURCE_REVISION")
+          fi
           docker buildx build --platform linux/amd64,linux/arm64 --push \
-            --build-arg SOURCE_REVISION="$GITHUB_SHA" \
-            -t "$image:latest" -t "$image:sha-$GITHUB_SHA" .
+            --build-arg SOURCE_REVISION="$SOURCE_REVISION" \
+            --build-arg RELEASE_TAG="$RELEASE_TAG" "${tags[@]}" .

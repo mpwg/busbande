@@ -22,11 +22,11 @@ Die Schlange beginnt links am Haltestellenschild. Die Zahl rechts öffnet die vo
 
 Die sechs Sonderregeln erscheinen schrittweise. Kurze und lange Busse haben drei und sechs Sitze. Ein markierter Bus öffnet die Schranke, ein Schlüsselbus das Schloss. Eine Kette verbindet zwei Busse, die gleichzeitig zwei freie Plätze brauchen. Das Fragezeichen verbirgt eine Farbe bis zum Erreichen der Spitze. Die Ampeln wechseln nach jedem gültigen Zug.
 
-Das Zahnrad öffnet Einstellungen für Symbole, Klänge und Bewegung. Ein Fragezeichen öffnet die Spielregeln. Nach zwei Niederlagen gibt es kostenlose Tipps. Neustart stellt dasselbe Rätsel wieder her. Überspringen zählt weder als Sieg noch für die Anpassung der Schwierigkeit.
+Das Zahnrad öffnet Einstellungen für Symbole, Klänge und Bewegung. Unten stehen die Spielversion und der Quellcode-Link. Ein Fragezeichen öffnet die Spielregeln. Nach zwei Niederlagen gibt es kostenlose Tipps. Neustart stellt dasselbe Rätsel wieder her. Überspringen zählt weder als Sieg noch für die Anpassung der Schwierigkeit.
 
 ## Lokal starten
 
-Das [offizielle Container-Image](https://github.com/mpwg/busbande/pkgs/container/busbande) steht für Linux auf AMD64 und ARM64 bereit. GitHub Actions veröffentlicht Builds von `main` als `latest` und unter `sha-<vollständiger Commit>`.
+Das [offizielle Container-Image](https://github.com/mpwg/busbande/pkgs/container/busbande) steht für Linux auf AMD64 und ARM64 bereit. GitHub Actions veröffentlicht Releases unter ihrem Git-Tag, zum Beispiel `v0.1.0`, und Entwicklungsbuilds von `main` als `latest` sowie unter `sha-<vollständiger Commit>`.
 
 ```sh
 docker run --rm -p 127.0.0.1:8080:8080 ghcr.io/mpwg/busbande:latest
@@ -85,6 +85,10 @@ Der [Prüfbericht](docs/pruefbericht.md) enthält Ergebnisse, Grenzen und die of
 **Lokale Daten.** Eine IndexedDB-Transaktion speichert Ausgangsrätsel, Zugfolge, vollständige Stellung, Profil, Hilfen und Einstellungen. Eine Revisionsnummer schützt vor konkurrierenden Fenstern. Der vorherige lokale Stand bleibt für eine ausdrücklich gewählte Wiederherstellung erhalten. Safari und die installierte App können separate Daten haben. Bei gelöschten Websitedaten gibt es keine externe Kopie.
 
 ## Auslieferung und Updates
+
+Die Spielversion folgt Semantic Versioning. Nach einem Release die nächste geplante Version in `package.json` und `package-lock.json` gemeinsam setzen, zum Beispiel mit `npm version 0.1.1 --no-git-tag-version`. Für ein Release den geprüften Commit mit einem annotierten Tag versehen, zum Beispiel `git tag -a v0.1.1 -m "Busbande 0.1.1"`. Die Veröffentlichung des Release-Images startet beim Push des Tags.
+
+Ein Build am passenden Tag zeigt im Zahnradmenü die Release-Version, zum Beispiel `0.1.0`. Entwicklungsbuilds zeigen `-dev` und bei bekannter Revision den gekürzten Git-Commit. Bei lokalen Änderungen kommt `.dirty` hinzu. Der Quellcode-Link verwendet bei bekannter Revision den vollständigen Commit. Das Verzeichnis `v-…/` wird weiterhin aus dem Build-Inhalt berechnet und dient der Offline-Aktualisierung.
 
 1. Den Inhalt von `dist/` unter einer festen HTTPS-Adresse ausliefern. Für das Spiel ist kein Anwendungsserver nötig. Die App enthält keine Konten, Analyse- oder Synchronisierungsdienste.
 2. Auf dem Host das versionierte Verzeichnis `v-…/` vollständig bereitstellen. Wasm als `application/wasm`, ES-Module als `text/javascript` und das Manifest als `application/manifest+json` ausliefern. Die Dateien in diesem Verzeichnis können langfristig unveränderlich gecacht werden.

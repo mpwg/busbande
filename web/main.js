@@ -380,7 +380,8 @@ function options() {
       offlineText() +
       '</p>' +
       '<p>Dein Spielstand bleibt lokal. Beim Löschen der Websitedaten geht er verloren. Die installierte App und der Browser können getrennte Spielstände haben.</p>' +
-      '<p><a href="https://github.com/mpwg/busbande/tree/__SOURCE_REVISION__" target="_blank" rel="noopener noreferrer">Quellcode (AGPL-3.0-or-later)</a></p>',
+      '<p><span id="game-version">Version __GAME_VERSION__</span><br>' +
+      '<a href="https://github.com/mpwg/busbande/tree/__SOURCE_REVISION__" target="_blank" rel="noopener noreferrer">Quellcode (AGPL-3.0-or-later)</a></p>',
   )
   $('symbols').checked = settings.symbols
   $('sound').checked = settings.sound
