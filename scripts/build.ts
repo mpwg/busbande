@@ -4,17 +4,17 @@ import { readFile, mkdir, writeFile, readdir, copyFile, rename, rm, unlink } fro
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync } from 'node:fs'
-import { compileArt } from './sprites.mjs'
+import { compileArt } from './sprites.ts'
 
 const checkOnly = process.argv.includes('--check')
-const read = (path) => readFile(path, 'utf8')
-const { version: gameVersion } = JSON.parse(await read('package.json'))
+const read = (path: string) => readFile(path, 'utf8')
+const { version: gameVersion }: { version?: unknown } = JSON.parse(await read('package.json'))
 if (typeof gameVersion !== 'string' || !/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(gameVersion)) {
   throw new Error('Die Spielversion in package.json muss MAJOR.MINOR.PATCH entsprechen.')
 }
 const expectedTag = 'v' + gameVersion
 
-function git(...args) {
+function git(...args: string[]) {
   return execFileSync('git', args, { stdio: ['ignore', 'pipe', 'ignore'], encoding: 'utf8' }).trim()
 }
 
@@ -47,7 +47,7 @@ const displayedVersion = releaseTag
   ? gameVersion
   : gameVersion + '-dev' + revisionSuffix + (dirty ? '.dirty' : '')
 
-const run = (cmd, ...args) => execFileSync(cmd, args, { stdio: 'inherit' })
+const run = (cmd: string, ...args: string[]) => execFileSync(cmd, args, { stdio: 'inherit' })
 const target = 'wasm32-unknown-unknown'
 const bindgen = 'target/tools/bin/wasm-bindgen'
 const bindgenVersion = '0.2.130'
@@ -74,6 +74,12 @@ await mkdir(dir, { recursive: true })
 for (const name of ['web', 'render', 'worker']) {
   run(bindgen, '--target', 'web', '--out-dir', dir, 'target/' + target + '/release/' + name + '.wasm')
 }
+// Keep declarations available to the editor and tests without shipping them.
+const declarations = 'target/site-types'
+await mkdir(declarations, { recursive: true })
+for (const file of await readdir(dir)) {
+  if (file.endsWith('.d.ts')) await rename(dir + '/' + file, declarations + '/' + file)
+}
 for (const config of ['web/tsconfig.json', 'web/tsconfig.worker.json']) {
   run(
     process.execPath,
@@ -84,11 +90,9 @@ for (const config of ['web/tsconfig.json', 'web/tsconfig.worker.json']) {
   )
 }
 if (checkOnly) {
+  run(process.execPath, 'node_modules/typescript/bin/tsc', '--project', 'tsconfig.json')
   await rm(out, { force: true, recursive: true })
   process.exit(0)
-}
-for (const file of await readdir(dir)) {
-  if (file.endsWith('.d.ts')) await unlink(dir + '/' + file)
 }
 const main = (await read(dir + '/main.js'))
   .replaceAll('__SOURCE_REVISION__', sourceRevision)
@@ -112,8 +116,8 @@ for (const [family, weight] of [
   await copyFile(root + '/LICENSE', dir + '/' + family + '-license.txt')
 }
 await compileArt(dir)
-const digest = (data) => createHash('sha256').update(data).digest('hex')
-const hashes = {}
+const digest = (data: string | Buffer) => createHash('sha256').update(data).digest('hex')
+const hashes: Record<string, string> = {}
 for (const file of (await readdir(dir)).sort()) hashes[file] = digest(await readFile(dir + '/' + file))
 const template = await read('web/index.html')
 const release = 'v-' + digest(JSON.stringify(hashes) + template + sw).slice(0, 14)

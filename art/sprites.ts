@@ -21,11 +21,11 @@ const MARKS = [
 const QUESTION =
   'M-14-6C-14-22 14-24 14-9C14 1 5 1 5 6H-5C-5-3 4-3 4-9C4-13-4-14-5-6ZM0 9A5 5 0 1 1 0 19A5 5 0 1 1 0 9Z'
 
-function svg(width, content) {
+function svg(width: number, content: string) {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="100" viewBox="0 0 ${width} 100" stroke="${INK}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${content}</svg>`
 }
 
-function badge(color, x, y, scale, angle = 0) {
+function badge(color: number, x: number, y: number, scale: number, angle = 0) {
   const white = color === 2 || color === 5 || color === -1
   const border = white ? INK : PAPER
   return `<path transform="translate(${x} ${y}) rotate(${-angle}) scale(${scale})"
@@ -33,7 +33,7 @@ function badge(color, x, y, scale, angle = 0) {
     stroke="${border}" stroke-opacity="${white ? 0.7 : 0.36}" stroke-width="2.8" paint-order="stroke"/>`
 }
 
-export function sign(color) {
+export function sign(color: number) {
   return svg(100, badge(color, 50, 50, 2.35))
 }
 
@@ -49,7 +49,7 @@ const COACH_FINISH = `<defs>
   </linearGradient>
 </defs>`
 
-function sideWindows(length, seats) {
+function sideWindows(length: number, seats: number) {
   const pitch = (length - 58) / seats
   const panes = []
   for (let i = 0; i < seats; ++i) {
@@ -62,7 +62,7 @@ function sideWindows(length, seats) {
   return panes.join('')
 }
 
-function axles(length) {
+function axles(length: number) {
   return [38, length - 48]
     .map(
       (x) => `<g transform="translate(${x} 0)">
@@ -73,7 +73,7 @@ function axles(length) {
     .join('')
 }
 
-function hubs(length) {
+function hubs(length: number) {
   return [38, length - 48]
     .map(
       (x) => `<g transform="translate(${x} 90)">
@@ -85,7 +85,7 @@ function hubs(length) {
     .join('')
 }
 
-function cab(length) {
+function cab(length: number) {
   return `<g transform="translate(${length} 0)">
     <path d="M-26 20L-18 6M-26 81L-18 94" fill="none" stroke-width="5"/>
     <rect x="-22" y="2" width="13" height="7" rx="3" fill="#526078" stroke-width="2.6"/>
@@ -102,7 +102,7 @@ function cab(length) {
   </g>`
 }
 
-function arrow(color, cx, width) {
+function arrow(color: number, cx: number, width: number) {
   const right = cx + width / 2
   const left = cx - width / 2
   const neck = right - 29
@@ -112,7 +112,7 @@ function arrow(color, cx, width) {
 
 // Front faces right. The renderer rotates the entire sprite clockwise in
 // degrees, so counter-rotate the badge to keep it upright on the board.
-export function bus(color, seats, symbols = true, angle = 0) {
+export function bus(color: number, seats: number, symbols = true, angle = 0) {
   const w = seats === 6 ? 300 : 200
   const paint = COLORS[color]
   const body = `M29 8H${w - 36}Q${w - 5} 8 ${w - 5} 36V63Q${w - 5} 92 ${w - 34} 92H27Q5 92 5 71V30Q5 8 29 8Z`
@@ -146,7 +146,7 @@ export function bus(color, seats, symbols = true, angle = 0) {
 
 // Each hairstyle has a layer behind the head and a fringe in front. Keep
 // the fringe above the eyes and leave the middle of the shirt clear.
-function hair(style, paint) {
+function hair(style: number, paint: string) {
   switch (style) {
     case 0:
       return [
@@ -193,7 +193,7 @@ function hair(style, paint) {
   }
 }
 
-function face(skin) {
+function face(skin: string) {
   return `
     <path d="M70 32C74 21 48 9 33 16Q22 19 20 33C15 45 26 56 44 56Q61 57 65 47C77 50 83 32 70 32Z" fill="${skin}"/>
     <path d="M69 39Q75 35 71 42" stroke="#813932" fill="none" stroke-width="2"/>
@@ -211,7 +211,7 @@ function face(skin) {
     <path d="M33 44Q38 50 45 44" fill="none" stroke-width="2.4"/>`
 }
 
-function shirt(paint) {
+function shirt(paint: string) {
   return `
     <path d="M25 81L23 92Q28 99 44 96Q49 95 48 89Q42 85 43 81Z
              M46 81L45 92Q49 99 66 96Q72 95 71 88L66 82Z" fill="#414056"/>
@@ -225,7 +225,7 @@ function shirt(paint) {
 
 // Hidden passengers share the very same silhouette and badge, even in
 // symbols-off mode. No variation of the secret color reaches this SVG.
-export function person(color, symbols = true) {
+export function person(color: number, symbols = true) {
   const paint = COLORS[color] ?? '#555264'
   const skin = ['#ffd4a2', '#b96d43', '#ffbd89', '#f7a16d', '#a8603b', '#ffdda9'][color] ?? '#f0b788'
   const [back, front] = hair(color, paint)

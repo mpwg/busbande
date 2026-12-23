@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import sharp from 'sharp'
+import sharp, { type OverlayOptions } from 'sharp'
 import { readFile, writeFile, copyFile } from 'node:fs/promises'
-import { bus, person, COLORS, COLOR_NAMES, SIGN_NAMES } from '../art/sprites.js'
+import { bus, person, COLORS, COLOR_NAMES, SIGN_NAMES } from '../art/sprites.ts'
 
-export async function compileArt(dir) {
+export async function compileArt(dir: string) {
   // Pad atlas cells to keep neighbouring colors out of bilinear samples.
-  const sprites = {},
-    layers = []
+  const sprites: Record<string, [number, number, number, number]> = {}
+  const layers: OverlayOptions[] = []
   let x = 2,
     y = 2,
     row = 0
-  async function add(name, svg, w, h) {
+  async function add(name: string, svg: string, w: number, h: number) {
     if (x + w + 2 > 2048) {
       x = 2
       y += row + 4
@@ -60,12 +60,13 @@ export async function compileArt(dir) {
       '\n',
   )
   await copyFile('art/fips.svg', dir + '/fips.svg')
-  for (const [file, size, scale] of [
+  const icons = [
     ['icon512', 512, 0.88],
     ['icon192', 192, 0.88],
     ['mask', 512, 0.62],
     ['apple', 180, 0.88],
-  ]) {
+  ] as const
+  for (const [file, size, scale] of icons) {
     const center = Math.round(size * scale)
     const input = await sharp(await readFile('art/fips.svg'))
       .resize(center, center)

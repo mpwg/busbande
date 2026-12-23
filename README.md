@@ -36,12 +36,12 @@ Das Spiel ist dann unter [localhost:8080](http://localhost:8080/) erreichbar. F�
 
 ### Aus dem Quellcode starten
 
-Für den Entwicklungsrechner sind Node.js 26 mit npm, rustup und ein Systemlinker vorgesehen. Rustup verwendet die in `rust-toolchain.toml` festgelegte Toolchain samt WebAssembly-Ziel. Der erste Build installiert die passende wasm-bindgen-CLI lokal unter `target/tools/`. Dieser Schritt kann einige Minuten dauern.
+Für den Entwicklungsrechner sind Bun 1.5.0, rustup und ein Systemlinker vorgesehen. Rustup verwendet die in `rust-toolchain.toml` festgelegte Toolchain samt WebAssembly-Ziel. Der erste Build installiert die passende wasm-bindgen-CLI lokal unter `target/tools/`. Dieser Schritt kann einige Minuten dauern.
 
 ```sh
-npm ci
-npm run build
-npm start
+bun install --frozen-lockfile
+bun run build
+bun run start
 ```
 
 Der lokale Server liefert ausschließlich `dist/` unter [127.0.0.1:4173](http://127.0.0.1:4173/) aus. Nach Änderungen den Build wiederholen und für den Wechsel des Service Workers alle offenen Fenster dieser Adresse schließen. Der Build übersetzt die Browsermodule und Worker von TypeScript in JavaScript. Ein neuer Build ersetzt den generierten Ordner `dist/`. Die Originalzeichnungen liegen unter `art/` und `web/`.
@@ -49,7 +49,7 @@ Der lokale Server liefert ausschließlich `dist/` unter [127.0.0.1:4173](http://
 Für einen Gerätetest mit einem im Testnetz vertrauenswürdigen Zertifikat kann der Server an eine explizite Schnittstelle gebunden werden. Der Hostname muss zum Zertifikat passen. Schlüssel außerhalb von `dist/` aufbewahren.
 
 ```sh
-BUSBANDE_HOST=spiel.test TLS_CERT_FILE=/pfad/cert.pem TLS_KEY_FILE=/pfad/key.pem npm start
+BUSBANDE_HOST=spiel.test TLS_CERT_FILE=/pfad/cert.pem TLS_KEY_FILE=/pfad/key.pem bun run start
 ```
 
 ## Prüfen
@@ -57,9 +57,9 @@ BUSBANDE_HOST=spiel.test TLS_CERT_FILE=/pfad/cert.pem TLS_KEY_FILE=/pfad/key.pem
 Playwright benötigt Chromium und WebKit, der lokale HTTPS-Test benötigt OpenSSL. Die umfangreiche Generatorprüfung läuft separat.
 
 ```sh
-npx playwright install chromium webkit
-npm run check
-npm test
+bun --bun playwright install chromium webkit
+bun run check
+bun run test
 cargo test --release --locked -p puzzles --test series -- --ignored --nocapture
 ```
 
@@ -86,7 +86,7 @@ Der [Prüfbericht](docs/pruefbericht.md) enthält Ergebnisse, Grenzen und die of
 
 ## Auslieferung und Updates
 
-Die Spielversion folgt Semantic Versioning. Nach einem Release die nächste geplante Version in `package.json` und `package-lock.json` gemeinsam setzen, zum Beispiel mit `npm version 0.1.1 --no-git-tag-version`. Für ein Release den geprüften Commit mit einem annotierten Tag versehen, zum Beispiel `git tag -a v0.1.1 -m "Busbande 0.1.1"`. Die Veröffentlichung des Release-Images startet beim Push des Tags.
+Die Spielversion folgt Semantic Versioning. Nach einem Release die nächste geplante Version in `package.json` setzen, zum Beispiel mit `bun pm pkg set version=0.1.1`. Für ein Release den geprüften Commit mit einem annotierten Tag versehen, zum Beispiel `git tag -a v0.1.1 -m "Busbande 0.1.1"`. Die Veröffentlichung des Release-Images startet beim Push des Tags.
 
 Ein Build am passenden Tag zeigt im Zahnradmenü die Release-Version, zum Beispiel `0.1.0`. Entwicklungsbuilds zeigen `-dev` und bei bekannter Revision den gekürzten Git-Commit. Bei lokalen Änderungen kommt `.dirty` hinzu. Der Quellcode-Link verwendet bei bekannter Revision den vollständigen Commit. Das Verzeichnis `v-…/` wird weiterhin aus dem Build-Inhalt berechnet und dient der Offline-Aktualisierung.
 

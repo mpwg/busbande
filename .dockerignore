@@ -5,7 +5,7 @@
 !Cargo.lock
 !rust-toolchain.toml
 !package.json
-!package-lock.json
+!bun.lock
 !crates/
 !scripts/
 !art/

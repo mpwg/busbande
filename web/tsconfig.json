@@ -7,7 +7,7 @@
     "verbatimModuleSyntax": true,
     "lib": ["ES2024", "ESNext.Disposable", "DOM", "DOM.Iterable"],
     "types": [],
-    "rootDirs": [".", "../target/site/assets"],
+    "rootDirs": [".", "../target/site-types"],
     "rootDir": ".",
     "outDir": "../target/site/assets"
   },
