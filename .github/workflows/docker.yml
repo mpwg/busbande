@@ -41,10 +41,14 @@ jobs:
           curl -fsSI "$url/sw.js" | grep -qi '^cache-control: no-cache'
           curl -fsS "$url/$release/main.js" -o main.js
           grep -Fq "https://github.com/mpwg/busbande/tree/$SOURCE_REVISION" main.js
+          grep -Fq "https://github.com/mpwg/busbande/commit/$SOURCE_REVISION" index.html
+          grep -Fq 'href="https://github.com/mpwg/busbande"' index.html
           if [[ -n "$RELEASE_TAG" ]]; then
             grep -Fq "Version ${RELEASE_TAG#v}</span>" main.js
+            grep -Fq "Version ${RELEASE_TAG#v}</span>" index.html
           else
             grep -Fq -- "-dev+g${SOURCE_REVISION:0:12}</span>" main.js
+            grep -Fq -- '-dev</span>' index.html
           fi
       - name: Containerprotokoll bei fehlgeschlagenem Starttest
         if: failure()

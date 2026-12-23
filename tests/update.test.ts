@@ -51,7 +51,9 @@ async function deploy(root: string, release: string) {
     main,
     (await readFile(main, 'utf8')).replace(/(id="game-version">)[^<]+/, '$1' + nextVersion),
   )
-  const html = (await readFile(join(root, 'index.html'), 'utf8')).replaceAll(release, updated)
+  const html = (await readFile(join(root, 'index.html'), 'utf8'))
+    .replaceAll(release, updated)
+    .replace(/(id="play-version">)[^<]+/, '$1' + nextVersion)
   const files: Record<string, string> = {}
   for (const name of await readdir(dir))
     files[updated + '/' + name] = digest(await readFile(join(dir, name)))
@@ -75,7 +77,27 @@ async function ready(page: Page, release: string) {
   const label = page.locator('#game-version')
   assert.ok(await label.isVisible())
   const version = await label.innerText()
+  const source = await page.getByRole('link', { name: /Quellcode/ }).getAttribute('href')
+  const revision = source?.split('/').at(-1)
+  assert.match(revision ?? '', /^(main|[0-9a-f]{40})$/)
   await page.tap('#close')
+  const playVersion = page.locator('#play-version')
+  assert.ok(await playVersion.isVisible())
+  assert.equal(await playVersion.innerText(), version.replace(/\+g[0-9a-f]{12}/, ''))
+  const commit = page.locator('#play-commit')
+  if (revision && revision !== 'main') {
+    assert.ok(await commit.isVisible())
+    assert.equal(await commit.innerText(), 'Commit ' + revision.slice(0, 12))
+    assert.equal(
+      await commit.getAttribute('href'),
+      'https://github.com/mpwg/busbande/commit/' + revision,
+    )
+  } else {
+    assert.equal(await commit.count(), 0)
+  }
+  const repository = page.getByRole('link', { name: 'Repository' })
+  assert.ok(await repository.isVisible())
+  assert.equal(await repository.getAttribute('href'), 'https://github.com/mpwg/busbande')
   return version
 }
 

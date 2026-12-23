@@ -22,6 +22,7 @@
   --platform: clamp(54px, 8.5dvh, 78px);
   --road: clamp(65px, 10.5dvh, 100px);
   --controls: clamp(61px, 9dvh, 84px);
+  --version-height: 20px;
   --coach: clamp(72px, 10dvh, 100px);
   --play: min(520px, 100vw);
   font-family: Nunito, sans-serif;
@@ -52,7 +53,7 @@ main {
   height: min(100dvh, 1050px);
   min-height: calc(
     var(--top) + var(--bottom) + var(--head) + var(--platform) + var(--road) + var(--controls) +
-      var(--coach) + 302px
+      var(--coach) + var(--version-height) + 302px
   );
   display: flex;
   flex-direction: column;
@@ -475,6 +476,19 @@ nav {
   align-items: center;
   padding: 0 4% 6px;
   flex: none;
+}
+.build-info {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  column-gap: 12px;
+  padding-inline: 4%;
+  font-size: 12px;
+  line-height: var(--version-height);
+}
+.build-info a {
+  color: inherit;
 }
 .action {
   height: 100%;

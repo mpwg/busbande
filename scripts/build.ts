@@ -42,10 +42,11 @@ if (sourceRevision !== 'main' && !/^[a-f0-9]{40}$/.test(sourceRevision)) {
 if (releaseTag && (releaseTag !== expectedTag || sourceRevision === 'main')) {
   throw new Error('Ein Release braucht einen Git-Commit und den Tag ' + expectedTag + '.')
 }
-const revisionSuffix = sourceRevision === 'main' ? '' : '+g' + sourceRevision.slice(0, 12)
-const displayedVersion = releaseTag
-  ? gameVersion
-  : gameVersion + '-dev' + revisionSuffix + (dirty ? '.dirty' : '')
+const shortRevision = sourceRevision === 'main' ? '' : sourceRevision.slice(0, 12)
+const buildVersion = releaseTag ? gameVersion : gameVersion + '-dev'
+const dirtySuffix = dirty ? '.dirty' : ''
+const revisionSuffix = !releaseTag && shortRevision ? '+g' + shortRevision : ''
+const displayedVersion = buildVersion + revisionSuffix + dirtySuffix
 
 const run = (cmd: string, ...args: string[]) => execFileSync(cmd, args, { stdio: 'inherit' })
 const target = 'wasm32-unknown-unknown'
@@ -119,7 +120,12 @@ await compileArt(dir)
 const digest = (data: string | Buffer) => createHash('sha256').update(data).digest('hex')
 const hashes: Record<string, string> = {}
 for (const file of (await readdir(dir)).sort()) hashes[file] = digest(await readFile(dir + '/' + file))
-const template = await read('web/index.html')
+const commitLink = shortRevision
+  ? `<a id="play-commit" href="https://github.com/mpwg/busbande/commit/${sourceRevision}" target="_blank" rel="noopener noreferrer">Commit ${shortRevision}</a>`
+  : ''
+const template = (await read('web/index.html'))
+  .replaceAll('__GAME_VERSION__', buildVersion + dirtySuffix)
+  .replaceAll('__GAME_COMMIT__', commitLink)
 const release = 'v-' + digest(JSON.stringify(hashes) + template + sw).slice(0, 14)
 await rename(dir, out + '/' + release)
 const html = template.replaceAll('__RELEASE__', release)
