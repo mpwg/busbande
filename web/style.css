@@ -134,3 +134,5 @@ select {padding:7px 3px;max-width:50%;border:2px solid var(--ink);border-radius:
 @media(forced-colors:active) {
   .bus {forced-color-adjust:none}
 }
+#content {position:relative}
+.confetti {pointer-events:none;position:absolute;left:50%;top:46px;width:7px;height:12px;border-radius:2px;box-shadow:0 1px 0 #24243a;opacity:0}

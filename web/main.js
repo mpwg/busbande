@@ -40,6 +40,7 @@ function hide() {
   panel.close()
 }
 function sheet(heading, html, onClose=hide) {
+  $('content').onchange=null
   $('heading').textContent=heading
   $('content').innerHTML=html
   $('close').hidden=!onClose
@@ -100,7 +101,9 @@ async function save(recovering=false) {
 
 function guidance() {
   const {view,settings,level,intro}=snapshot
-  if (intro && rules[level]) return rules[level]
+  if (intro && level===0 && snapshot.turn===0)
+    return 'Vorne wartet '+group(view.queue[0],settings.symbols)+'. Tippe auf einen passenden Bus.'
+  if (intro && level>0 && rules[level]) return rules[level]
   const next=group(view.queue[0],settings.symbols)
   const ready=view.buses.some(b=>!snapshot.blocks[b.id] && b.color===view.queue[0])
   return 'Vorne wartet '+next+(ready?'. Schicke einen passenden Bus los.':'. Mache zuerst den Weg frei.')
@@ -119,6 +122,29 @@ function display(focus=false, info='') {
   else result()
 }
 
+function celebrate() {
+  const box=$('content')
+  const badge=box.querySelector('img')
+  if (reduced()) return
+  badge.animate([
+    {transform:'scale(.72) rotate(-12deg)'}, {transform:'scale(1.09) rotate(6deg)'},
+    {transform:'scale(1)'}
+  ],{duration:420,easing:'ease-out'})
+  for (let i=0;i<18;i++) {
+    const paper=document.createElement('i')
+    paper.className='confetti'
+    paper.setAttribute('aria-hidden','true')
+    paper.style.background=['#ffc61f','#fc794d','#58d0bd','#517dcb'][i%4]
+    box.append(paper)
+    const x=(i%2===0?1:-1)*(45+i*5)
+    paper.animate(Array.from({length:25},(_,frame)=>{
+      const t=frame/24
+      const y=235*t*t-(145+i*5)*t
+      return {opacity:Math.min(1,4-4*t),transform:'translate('+x*t+'px,'+y+'px) rotate('+((i+4)*38*t)+'deg)'}
+    }),{duration:790+i*15}).finished.then(()=>paper.remove())
+  }
+}
+
 function result() {
   if (snapshot.view.outcome==='playing') return
   const win=snapshot.view.outcome==='won'
@@ -126,6 +152,7 @@ function result() {
   if (win) {
     sheet('Alle an Bord!',fips+'<p>Runde '+snapshot.number+' geschafft. Du hast insgesamt '+snapshot.wins+(snapshot.wins===1?' Rätsel gelöst.':' Rätsel gelöst.')+'</p>',null)
     button('Nächste Runde',()=>next(false),true,'next')
+    celebrate()
   } else {
     const free=snapshot.view.slots-snapshot.view.parked.length
     const detail=free ? 'Kein Bus kann mehr ausfahren.' : 'Alle Stellplätze sind belegt.'
