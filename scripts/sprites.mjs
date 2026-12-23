@@ -32,7 +32,7 @@ export async function compileArt(dir) {
     sprites,width,height,colors:COLORS,names:COLOR_NAMES,signs:SIGN_NAMES
   })+'\n')
   await copyFile('art/fips.svg',dir+'/fips.svg')
-  for (const [file,size,scale] of [['icon512',512,.88],['icon192',192,.88],['mask',512,.70],['apple',180,.88]]) {
+  for (const [file,size,scale] of [['icon512',512,.88],['icon192',192,.88],['mask',512,.62],['apple',180,.88]]) {
     const center = Math.round(size*scale)
     const input = await sharp(await readFile('art/fips.svg')).resize(center,center).png().toBuffer()
     await sharp({create:{width:size,height:size,channels:3,background:'#ffd04d'}})
