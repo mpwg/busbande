@@ -1,0 +1,18 @@
+{
+  "id": "../",
+  "name": "Busbande",
+  "short_name": "Busbande",
+  "lang": "de",
+  "description": "Mach den Weg frei und bring alle Fahrgäste an Bord.",
+  "start_url": "../",
+  "scope": "../",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "theme_color": "#8fdaef",
+  "background_color": "#bce9f1",
+  "icons": [
+    { "src":"icon192.png","sizes":"192x192","type":"image/png" },
+    { "src":"icon512.png","sizes":"512x512","type":"image/png" },
+    { "src":"mask.png","sizes":"512x512","type":"image/png","purpose":"maskable" }
+  ]
+}
