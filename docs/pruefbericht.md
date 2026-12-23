@@ -1,8 +1,8 @@
 # Prüfbericht für Busbande
 
-**Stand 23. Dezember 2026** · Build `v-0e3cc6b90b6692` · Regelversion 1 · Speicherformat 1
+**Stand 23. Dezember 2026** · Build `v-d6ab22816f458c` · Regelversion 1 · Speicherformat 1
 
-Das statische Paket wurde lokal über HTTP und HTTPS geprüft. Zwei Builds auf demselben Rechner ergaben dieselbe Versionskennung. Das Paket enthält 30 Ressourcen und den Service Worker. Die öffentliche Auslieferung und die Abnahme auf physischen Geräten stehen aus.
+Das statische Paket wurde lokal über HTTP und HTTPS geprüft. Zwei Builds auf demselben Rechner ergaben dieselbe Versionskennung. Das Paket enthält 30 Ressourcen und den Service Worker. Die öffentliche Auslieferung ist geprüft. Die Abnahme auf physischen Geräten steht aus.
 
 ## Automatisierte Ergebnisse
 
@@ -11,7 +11,7 @@ Die Prüfungen liefen auf macOS 27.3.1 mit Apple Silicon, Rust 1.100.1, Node 26.
 | Prüfung | Ergebnis |
 | --- | --- |
 | `npm run check` | Rustfmt, Clippy für Host und Wasm sowie Prettier bestanden |
-| `npm test` | 26 reguläre Rust-Tests und 13 Browser-Tests bestanden |
+| `npm test` | 26 reguläre Rust-Tests und 14 Browser-Tests bestanden |
 | Separate Release-Serie | 10.000 von 10.000 Rätseln per sicheren Tipps gewonnen. Keine Wiederholung innerhalb der 1.000 Seeds je Profil, kein vereinfachter Ersatz nötig |
 | Fairness | Alle 15 Zweierkombinationen der sechs Mechaniken, 495 Vergleiche mit unabhängiger vollständiger Suche und beide Fälle mit vertauschten verdeckten Farben bestanden |
 | Vergleich der Implementierungen | Pro Browser stimmten 87 Züge aus zehn nativen Vergleichsrunden einschließlich Ereignissen, Tipps, Zustand und öffentlicher Ansicht überein |
@@ -26,7 +26,7 @@ Die Prüfungen liefen auf macOS 27.3.1 mit Apple Silicon, Rust 1.100.1, Node 26.
 
 | Browser | Grafik im Spieltest | Siege | Züge | Runden mit verdeckten Farben | Erzeugung p95 |
 | --- | --- | ---: | ---: | ---: | ---: |
-| Chromium 161.0.8219.4 | WebGL 2 | 108 | 1.208 | 56 | 1,1 ms |
+| Chromium 161.0.8219.4 | WebGL 2 | 108 | 1.208 | 56 | 1,2 ms |
 | WebKit 27.2 | WebGPU | 108 | 1.208 | 56 | 1,0 ms |
 
 Die Wasm-Serie führt den Generator direkt in den Browsern aus. Die Zeiten umfassen Erzeugung und Prüfung nach dem Laden des Moduls. Worker-Start, Darstellung und Eingabeverzögerung auf Mobilgeräten wurden damit nicht gemessen. Die Reihenfolge der Schwierigkeitsstufen folgt in diesem Test einem automatischen Spieler, der im ersten Versuch gewinnt. Spieltests mit Menschen müssen noch zeigen, wie sich die Progression anfühlt.
@@ -42,6 +42,12 @@ Alle direkten, externen Projektabhängigkeiten wurden mit den aktuellen stabilen
 | `syn 2.0.119` neben `syn 3.0.10` | zerocopy-derive benötigt die ältere Hauptversion |
 
 Im plattformübergreifenden Cargo-Lockfile sind auch Abhängigkeiten für fremde Ziele wie Windows und native Android-Bindings enthalten. Diese Pakete werden für die PWA nicht ausgeliefert. Die tatsächlichen Pfade zeigt `cargo tree --workspace --target wasm32-unknown-unknown --locked`.
+
+## Öffentliche Auslieferung
+
+Die HTML-Seite unter [games.gehri.stream/busbande/](https://games.gehri.stream/busbande/) und alle übrigen Dateien wurden über die öffentliche Cloudflare-Adresse per HTTPS geprüft. Alle 31 Antworten stimmten bytegenau mit dem Build überein. Das Manifest verwendet die aufgelöste Startadresse als Kennung. Der Unterpfadtest prüft die Installierbarkeit und den Geltungsbereich von Manifest und Service Worker. Die Wurzel der Domain und benachbarte Pfade liefern 404.
+
+Chromium und WebKit haben die öffentlich ausgelieferte App mit gültiger TLS-Prüfung gestartet, einen Zug gespeichert und nach Schließen des Fensters offline denselben Spielstand geladen. Die Generierung eines weiteren Rätsels funktionierte ohne Netz. Für die DNS-Auflösung wurde beim Test eine öffentliche DNS-Antwort verwendet, da der lokale Resolver die frühere negative Antwort noch zwischengespeichert hatte.
 
 ## Offene Abnahme
 

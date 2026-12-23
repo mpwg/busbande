@@ -6,6 +6,14 @@ Ein Buspuzzle im Hochformat für Safari auf iOS 27 und aktuelles Chrome auf Andr
 | --- | --- |
 | ![Erste Runde mit weißer Raute am Anfang der Schlange](docs/spiel.png) | ![Schranke, Kopplung, Ampel und Schlüssel in einem fortgeschrittenen Rätsel](docs/mechaniken.png) |
 
+## Auf dem iPhone installieren
+
+Öffne [games.gehri.stream/busbande/](https://games.gehri.stream/busbande/) in Safari oder scanne den QR-Code. Wähle **Teilen → Zum Home-Bildschirm → Als Web-App öffnen → Hinzufügen**. Starte die App über das neue Symbol. Warte vor dem ersten Offline-Spiel, bis die Einstellungen die Offline-Verfügbarkeit bestätigen.
+
+![QR-Code zum öffentlichen Spiel](docs/iphone.png)
+
+Die öffentliche Adresse liefert ausschließlich die statischen Dateien der PWA aus dem Unraid-Container über Cloudflare. Versionierte Dateien bleiben cachebar. Startdokument und Service Worker werden am Edge nicht zwischengespeichert.
+
 ## Spielen
 
 Die Schlange beginnt links am Haltestellenschild. Die Zahl rechts öffnet die vollständige Reihenfolge. Tippe auf einen Bus, dessen Pfeil bis zum Rand freie Bahn hat. Er belegt den nächsten freien Platz. Nur die erste Person darf einsteigen. Sind mehrere Busse passend, hat der zuerst angekommene Vorrang. Ein voller Bus fährt ab.
