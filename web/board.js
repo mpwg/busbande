@@ -1,0 +1,332 @@
+import init, { createRenderer } from './render.js'
+import { atlas } from './atlas.js'
+import { icon } from './icons.js'
+
+const directions = {up:'oben',right:'rechts',down:'unten',left:'links'}
+const degrees = {up:270,right:0,down:90,left:180}
+const $ = id => document.getElementById(id)
+const find = (all,id) => all.find(b => b.id === id)
+const vertical = b => b.dir === 'up' || b.dir === 'down'
+const cells = b => b.capacity === 6 ? 3 : 2
+const byPosition = (a,b) => a.y-b.y || a.x-b.x
+
+export function group(c, symbols = true) {
+  if (c == null) return 'verdeckt'
+  return atlas.names[c] + (symbols ? ' · ' + atlas.signs[c] : '')
+}
+
+export function passenger(c, symbols, i) {
+  const tile = document.createElement('span')
+  tile.className = 'person'
+  tile.setAttribute('role','listitem')
+  tile.setAttribute('aria-label',(i+1) + '. ' + group(c,symbols))
+  const [x,y,w,h] = atlas.sprites['person-' + (c ?? -1) + '-' + Number(symbols)]
+  tile.style.backgroundSize = atlas.width/w*100+'% '+atlas.height/h*100+'%'
+  tile.style.backgroundPosition = x/(atlas.width-w)*100+'% '+y/(atlas.height-h)*100+'%'
+  return tile
+}
+
+export function describe(b,symbols) {
+  return group(b.color,symbols) + ', nach ' + directions[b.dir] +
+    ', Reihe ' + (b.y+1) + ', Spalte ' + (b.x+1)
+}
+
+export function reason(block,s) {
+  const bus = find(s.view.buses, block.id)
+  const name = bus ? describe(bus,s.settings.symbols) : ''
+  switch (block.type) {
+    case 'busy': return 'Im Weg steht ' + name + '.'
+    case 'slots': return block.needed === 2 ? 'Das Paar braucht zwei freie Plätze.' : 'Kein Stellplatz frei.'
+    case 'gate': return 'Die Schranke öffnet sich durch ' + name + '.'
+    case 'key': return 'Den Schlüssel hat ' + name + '.'
+    case 'light': return 'Rot für ' + name + '. Die Ampel wechselt nach jedem Zug.'
+    case 'crossing': return 'Die Wege des Paars kreuzen sich.'
+    default: return 'Dieser Bus kann gerade nicht fahren.'
+  }
+}
+
+function features(b, view) {
+  const badges = []
+  if (b.pair != null) {
+    const other = find(view.buses,b.pair)
+    badges.push(['pair', b.id < b.pair ? '1' : '2',
+      'Gekoppelt mit ' + describe(other,true) + (b.id<b.pair ? ', fährt zuerst' : ', fährt danach')])
+  }
+  if (b.light != null) badges.push(b.light===view.phase ? ['go','','Grün'] : ['stop','','Rot'])
+  if (b.gate != null) badges.push(['gate','','Schranke'])
+  if (b.key != null) badges.push(['lock','','Abgeschlossen'])
+  if (view.buses.some(v=>v.key===b.id)) badges.push(['key','','Trägt den Schlüssel'])
+  if (view.buses.some(v=>v.gate===b.id)) badges.push(['gate','↑','Öffnet die Schranke'])
+  return badges
+}
+
+function tween(ms, paint) {
+  return new Promise(resolve => {
+    const start = performance.now()
+    const frame = time => {
+      const t = Math.max(0,Math.min(1,(time-start)/ms))
+      paint(t)
+      if (t===1) resolve()
+      else requestAnimationFrame(frame)
+    }
+    requestAnimationFrame(frame)
+  })
+}
+
+export class Board {
+  constructor(onTap, fail) {
+    this.tap = onTap
+    this.fail = fail
+    this.canvas = $('surface')
+    this.gpu = null
+    this.motion = null
+    this.buttons = new Map()
+  }
+
+  async start() {
+    const image = new Image()
+    image.src = new URL('./atlas.png', import.meta.url)
+    await Promise.all([init(),image.decode()])
+    const src = document.createElement('canvas')
+    src.width = atlas.width
+    src.height = atlas.height
+    const ctx = src.getContext('2d')
+    ctx.drawImage(image, 0, 0)
+    this.pixels = new Uint8Array(ctx.getImageData(0,0,src.width,src.height).data.buffer)
+    await this.connect()
+    this.observer = new ResizeObserver(()=>this.resize())
+    for (const id of ['scene','grid','road']) this.observer.observe($(id))
+    document.addEventListener('visibilitychange',()=> { if (!document.hidden) this.resize() })
+    window.addEventListener('pageshow',()=>this.resize())
+  }
+
+  async connect(retry = false) {
+    if (this.connecting) return
+    this.connecting = true
+    try {
+      if (retry) {
+        this.gpu?.free()
+        this.gpu = null
+        const fresh = document.createElement('canvas')
+        fresh.id = 'surface'
+        fresh.setAttribute('aria-hidden','true')
+        this.canvas.replaceWith(fresh)
+        this.canvas = fresh
+      }
+      this.gpu = await createRenderer(this.canvas, retry)
+      this.gpu.setAtlas(atlas.width,atlas.height,this.pixels)
+      this.canvas.dataset.backend = this.gpu.backend
+      this.resize()
+    } catch (e) {
+      this.connecting = false
+      if (!retry) return this.connect(true)
+      throw e
+    }
+    this.connecting = false
+  }
+
+  resize() {
+    if (!this.gpu) return
+    this.bounds = $('scene').getBoundingClientRect()
+    const scale = Math.min(3, devicePixelRatio)
+    this.gpu.resize(Math.round(this.bounds.width*scale), Math.round(this.bounds.height*scale))
+    this.measure()
+    this.draw()
+  }
+
+  measure() {
+    if (!this.bounds) return
+    this.bounds = $('scene').getBoundingClientRect()
+    const box = el => {
+      const r = el.getBoundingClientRect()
+      return {x:r.x-this.bounds.x+r.width/2,y:r.y-this.bounds.y+r.height/2,w:r.width,h:r.height}
+    }
+    this.yard = box($('grid'))
+    this.slots = Array.from($('bays').children, box)
+    this.front = box($('queue'))
+    this.front.x -= (this.front.w-this.front.h)/2
+  }
+
+  queue() {
+    const line = this.view.queue, symbols = this.snapshot.settings.symbols
+    $('queue').replaceChildren(...line.map((c,i)=>passenger(c,symbols,i)))
+    $('queue').scrollLeft = 0
+    $('count').textContent = line.length
+    $('people').setAttribute('aria-label',line.length+' Fahrgäste, ganze Warteschlange anzeigen')
+  }
+
+  bays() {
+    const {slots,parked} = this.view
+    const el = $('bays')
+    el.replaceChildren()
+    for (let i=0;i<slots;i++) {
+      const bay = document.createElement('div')
+      const b = parked.find(b=>b.slot===i)
+      bay.className = b ? 'bay taken' : 'bay'
+      bay.setAttribute('role','img')
+      const name = 'Platz '+(i+1)+', '
+      if (!b) {
+        bay.textContent='P'
+        bay.setAttribute('aria-label',name+'frei')
+      } else {
+        const n = document.createElement('span')
+        n.className = 'filled'
+        n.textContent = b.filled+'/'+b.capacity
+        bay.append(n)
+        bay.setAttribute('aria-label',name + group(b.color,this.snapshot.settings.symbols) +
+          ', '+b.filled+' von '+b.capacity+' besetzt, Ankunft '+(parked.indexOf(b)+1))
+      }
+      el.append(bay)
+    }
+    this.measure()
+  }
+
+  show(s) {
+    this.snapshot=s
+    this.view=structuredClone(s.view)
+    this.motion=null
+    this.queue()
+    this.bays()
+    const grid=$('grid')
+    const {width,height,buses}=this.view
+    const span=Math.max(width,height)
+    grid.style.inset = (50-46*height/span)+'% '+(50-46*width/span)+'%'
+    grid.style.setProperty('--dx',100/width+'%')
+    grid.style.setProperty('--dy',100/height+'%')
+    grid.style.backgroundPosition = '0 0'
+    grid.replaceChildren()
+    this.buttons.clear()
+    for (const b of [...buses].sort(byPosition)) {
+      const target = document.createElement('button')
+      this.buttons.set(b.id,target)
+      target.className='bus'
+      target.dataset.bus=b.id
+      if (vertical(b)) target.dataset.vertical=''
+      Object.assign(target.style,{
+        left:b.x*100/width+'%', top:b.y*100/height+'%',
+        width:(vertical(b)?1:cells(b))*100/width+'%',
+        height:(vertical(b)?cells(b):1)*100/height+'%'
+      })
+      const extra = features(b,this.view)
+      const block = s.blocks[b.id]
+      target.setAttribute('aria-label',[describe(b,s.settings.symbols), b.capacity+' Sitze',
+        ...extra.map(e=>e[2]), block?reason(block,s):'Ausfahrt frei'].join(', '))
+      const badges = document.createElement('span')
+      badges.className = 'badges'
+      badges.setAttribute('aria-hidden','true')
+      badges.innerHTML = extra.map(([kind,id])=>'<i>'+icon(kind)+id+'</i>').join('')
+      target.append(badges)
+      target.onclick=()=>this.tap(s,b.id)
+      grid.append(target)
+    }
+    this.measure()
+    this.draw()
+  }
+
+  focus(id) {
+    const next = Array.from(this.buttons).find(([key])=>!this.snapshot.blocks[key])
+    const target = this.buttons.get(id) || next?.[1] || this.buttons.values().next().value
+    target?.focus({preventScroll:true})
+  }
+
+  highlight(id, tip=false) {
+    for (const target of this.buttons.values()) target.classList.remove('hinted','obstacle')
+    const target = this.buttons.get(id)
+    if (!target) return
+    target.classList.add(tip?'hinted':'obstacle')
+    clearTimeout(this.timer)
+    if (!tip) this.timer=setTimeout(()=>target.classList.remove('obstacle'),1200)
+  }
+
+  draw() {
+    if (!this.gpu || !this.view) return
+    const batch=[], symbols=this.snapshot.settings.symbols
+    const {x,y,w,h}=this.yard
+    const unit=w/this.view.width
+    const move=this.motion
+    const bus=(b,cx,cy,scale,angle,opacity=1)=>{
+      const sprite=atlas.sprites['bus-'+[b.color,b.capacity,symbols?angle:-1].join('-')]
+      batch.push(cx,cy,scale*cells(b),scale,angle*Math.PI/180,...sprite,opacity)
+    }
+    for (const b of this.view.buses) {
+      const len=cells(b)
+      let cx=x-w/2+(b.x+(vertical(b)?1:len)/2)*unit
+      let cy=y-h/2+(b.y+(vertical(b)?len:1)/2)*unit
+      let opacity=1
+      if (move?.type==='exit' && move.id===b.id) {
+        const step=move.t**2
+        if (b.dir==='up') cy-=(cy-y+h/2+unit)*step
+        if (b.dir==='down') cy+=(y+h/2-cy+unit)*step
+        if (b.dir==='left') cx-=(cx-x+w/2+unit)*step
+        if (b.dir==='right') cx+=(x+w/2-cx+unit)*step
+        opacity=Math.min(1,(1-move.t)*3)
+      }
+      bus(b,cx,cy,unit*.97,degrees[b.dir],opacity)
+    }
+    for (const b of this.view.parked) {
+      const slot=this.slots[b.slot]
+      const scale=Math.min((slot.w-4)/cells(b),slot.h-7)
+      let cx=slot.x
+      if (move?.id===b.id && move.type==='arrive') cx-=(cx+slot.w)*(1-move.t)**2
+      if (move?.id===b.id && move.type==='depart') cx+=(this.bounds.width-cx+slot.w)*move.t**2
+      bus(b,cx,slot.y-2,scale,0)
+    }
+    if (move?.type==='board') {
+      const dest=this.slots[move.slot], t=move.t, size=this.front.h*.8*(1-.65*t)
+      const pos=atlas.sprites['person-'+move.color+'-'+Number(symbols)]
+      batch.push(this.front.x*(1-t)+dest.x*t,this.front.y*(1-t)+dest.y*t-12*Math.sin(Math.PI*t),
+        size,size,0,...pos,1-t*t)
+    }
+    try {
+      if (this.gpu.draw(this.bounds.width,this.bounds.height,new Float32Array(batch))) return
+      if (!this.gpu.lost) {
+        if (!this.retryFrame) this.retryFrame=requestAnimationFrame(()=>{this.retryFrame=0;this.draw()})
+        return
+      }
+    } catch (err) { console.warn('Grafik wird neu aufgebaut',err) }
+    this.connect(true).catch(this.fail)
+  }
+
+  async animate(events, sound) {
+    const v=this.view
+    $('queue').scrollLeft=0
+    const play=(event,ms)=>tween(ms,t=>{ this.motion={...event,t};this.draw() })
+    for (const event of events) {
+      const {id,slot,type}=event
+      switch (type) {
+        case 'exit': {
+          const b=find(v.buses,id)
+          this.buttons.get(id).style.opacity=0
+          await play(event,215)
+          v.buses.splice(v.buses.indexOf(b),1)
+          v.parked.push({...b,slot,filled:0})
+          this.bays()
+          await play({type:'arrive',id},165)
+          break
+        }
+        case 'reveal':
+          v.queue[0]=event.color
+          this.queue()
+          break
+        case 'board':
+          v.queue.shift()
+          this.queue()
+          sound('board')
+          await play(event,105)
+          find(v.parked,id).filled++
+          this.bays()
+          break
+        case 'depart':
+          sound('leave')
+          await play(event,180)
+          v.parked.splice(v.parked.indexOf(find(v.parked,id)),1)
+          this.bays()
+          break
+        case 'unlock':
+          this.buttons.get(id).firstChild.hidden=true
+          break
+      }
+      this.motion=null
+    }
+  }
+}
