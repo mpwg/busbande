@@ -216,3 +216,62 @@ test('Safari installation notice and graphics fallback with a real context loss'
     assert.deepEqual(await current(page),before)
   } else t.diagnostic('GL loss injection not available on the selected graphics backend')
 })
+
+test('all six mechanics on a small board, private queue and keyboard completion',async t=>{
+  const {page}=await open(t,webkit,{viewport:{width:360,height:690}})
+  // Select an ordinary generated board, then drive the actual HTML controls
+  // with the independent solver rather than calling select() on the UI game.
+  const path=await page.evaluate(async()=>{
+    const load=name=>import(new URL(name+'.js',document.querySelector('script').src))
+    const {default:init,generate,advice}=await load('worker')
+    const {LocalGame}=await load('storage')
+    const {Game}=await load('web')
+    await init()
+    const store=new LocalGame()
+    const {snapshot}=await store.open()
+    const model=JSON.parse(snapshot)
+    for (let seed=1;seed<100;seed++) {
+      const puzzle=JSON.parse(generate(seed,8,false,'[]',false))
+      const {buses,hidden}=puzzle.state
+      if(!hidden.length || !buses.some(b=>b.capacity===6) ||
+          ['gate','key','pair','light'].some(field=>!buses.some(b=>b[field]!=null))) continue
+      model.skill.tier=8
+      model.round.puzzle=puzzle
+      model.round.intro=false
+      model.round.state=puzzle.state
+      model.recent=[puzzle.fingerprint]
+      const raw=JSON.stringify(model)
+      const g=new Game(raw)
+      await store.save(raw)
+      store.db.close()
+      const path=[]
+      for(let i=0;i<buses.length;i++){
+        const snap=JSON.parse(g.project())
+        if(snap.view.outcome==='won') break
+        const id=Number(advice(JSON.stringify(JSON.parse(g.save()).round.state)))
+        path.push({id,queue:snap.view.queue})
+        g.select(snap.number,snap.turn,id)
+      }
+      g.free()
+      return path
+    }
+    throw Error('Expected at least one combined board')
+  })
+  await page.reload()
+  await page.waitForSelector('.bus')
+  await page.tap('#people')
+  const labels=await page.locator('.order li').evaluateAll(nodes=>nodes.map(el=>el.ariaLabel))
+  assert.equal(labels.filter(text=>text.endsWith('verdeckt')).length,2)
+  await page.tap('#close')
+  for(const {id,queue} of path) {
+    const target=page.locator('[data-bus="'+id+'"]')
+    const actual=await page.locator('#queue .person').evaluateAll(nodes=>nodes.map(el=>el.ariaLabel))
+    assert.equal(actual.length,queue.length)
+    for(const [i,c] of queue.entries()) if(c===null) assert.equal(actual[i],(i+1)+'. verdeckt')
+    await target.focus()
+    await page.keyboard.press('Enter')
+    await target.waitFor({state:'detached'})
+  }
+  await page.waitForSelector('#next')
+  assert.equal((await current(page)).wins,1)
+})
