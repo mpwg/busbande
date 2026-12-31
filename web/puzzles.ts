@@ -10,7 +10,7 @@ function request(params: PuzzleRequest, budget: number) {
   const id = ++serial
   let cancel!: () => void
   const result = new Promise<string | null>((resolve, reject) => {
-    const timeout = setTimeout(() => finish(null, 'Zeitlimit'), budget)
+    const timeout = setTimeout(() => finish(null, 'Solver timed out'), budget)
     function finish(value: string | null, error?: string) {
       clearTimeout(timeout)
       thread.terminate()
@@ -23,7 +23,7 @@ function request(params: PuzzleRequest, budget: number) {
       if ('result' in data) finish(data.result)
       else finish(null, data.error)
     }
-    thread.onerror = () => finish(null, 'Rätselmodul nicht geladen')
+    thread.onerror = () => finish(null, 'Failed to load puzzle worker')
     thread.postMessage({ ...params, id } satisfies PuzzleRequest & { id: number })
   })
   return { result, cancel }

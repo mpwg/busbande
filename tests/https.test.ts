@@ -48,6 +48,7 @@ test('HTTPS · manifest scope, cache headers, MIME and offline cold launch', asy
   const browser = await chromium.launch({ args: ['--ignore-certificate-errors-spki-list=' + pin] })
   onTestFinished(() => browser.close())
   const ctx = await browser.newContext({
+    locale: 'de-AT',
     ignoreHTTPSErrors: true,
     viewport: { width: 393, height: 852 },
   })

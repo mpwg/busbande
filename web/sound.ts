@@ -21,8 +21,8 @@ const tunes = {
 }
 export type Sound = keyof typeof tunes
 
-export function ring(name: Sound) {
-  if (!context || context.state !== 'running') return
+export function ring(name: Sound, volume: number) {
+  if (!volume || !context || context.state !== 'running') return
   const audio = context
   const length = name === 'board' ? 0.075 : 0.14
   tunes[name].forEach((frequency, i) => {
@@ -32,7 +32,7 @@ export function ring(name: Sound) {
     osc.type = 'sine'
     osc.frequency.value = frequency
     gain.gain.setValueAtTime(0.0001, t)
-    gain.gain.exponentialRampToValueAtTime(0.075, t + 0.012)
+    gain.gain.exponentialRampToValueAtTime((0.075 * volume) / 100, t + 0.012)
     gain.gain.exponentialRampToValueAtTime(0.0001, t + length)
     osc.connect(gain).connect(audio.destination)
     osc.start(t)

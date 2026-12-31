@@ -2,41 +2,39 @@
 
 # Busbande
 
-Ein Buspuzzle im Hochformat für Safari auf iOS 27 und aktuelles Chrome auf Android. Das Spiel läuft als installierbare PWA. Alle Rätsel, Tipps und Spielstände entstehen auf dem Gerät.
+[Play Busbande](https://games.gehri.xyz/busbande/) · [All games](https://games.gehri.xyz/)
 
-| Erste Runde | Beispiel mit Sondermechaniken |
+Busbande is an installable puzzle game for phones. Clear the parking lot and get every passenger onto the right bus. The game runs in English and German. Puzzles, hints and saves stay on the device.
+
+| Opening round | More advanced puzzle |
 | --- | --- |
-| ![Erste Runde mit weißer Raute am Anfang der Schlange](docs/spiel.png) | ![Schranke, Kopplung, Ampel und Schlüssel in einem fortgeschrittenen Rätsel](docs/mechaniken.png) |
+| ![Passenger queue and parking lot](docs/spiel.png) | ![Gates, paired buses, traffic lights and keys](docs/mechaniken.png) |
 
-## Auf dem iPhone installieren
+## Play and install
 
-Öffne [games.gehri.xyz/busbande/](https://games.gehri.xyz/busbande/) in Safari oder scanne den QR-Code. Wähle **Teilen → Zum Home-Bildschirm → Als Web-App öffnen → Hinzufügen**. Starte die App über das neue Symbol. Warte vor dem ersten Offline-Spiel, bis die Einstellungen die Offline-Verfügbarkeit bestätigen.
+The queue starts at the stop sign on the left. Tap the count for the full queue. Send a bus along its arrow to an open bay. Only the first person in line may board. If two buses match, the one that arrived first has priority. Full buses leave automatically.
 
-![QR-Code zum öffentlichen Spiel](docs/iphone.png)
+Short and long buses have three and six seats. A marked bus opens a barrier. A key unlocks a bus. A chain links two buses that need two bays. Question marks conceal colors until the passenger reaches the front. Traffic lights toggle after each legal move.
 
-Cloudflare Workers Static Assets liefert die PWA unter dieser Adresse aus. Nach dem Domainwechsel beginnt dort ein neuer lokaler Spielstand. Versionierte Dateien bleiben cachebar. Startdokument und Service Worker werden bei erneuter Verwendung überprüft.
+The settings button opens the language, symbols, sound, volume and movement controls. A language change keeps the current board and works offline. The question mark opens the rules. Restart repeats the current puzzle. After two losses, hints are free. Skipping does not change the score or difficulty. **All games** opens the game shelf below the controls.
 
-## Spielen
+Open [the game](https://games.gehri.xyz/busbande/) or scan this QR code. On iPhone, use Safari’s **Share → Add to Home Screen → Open as Web App**. On Android, use Chrome’s **Add to Home screen**. Launch the installed app and check offline readiness in settings before disconnecting. Safari and the installed app may have separate saves.
 
-Die Schlange beginnt links am Haltestellenschild. Die Zahl rechts öffnet die vollständige Reihenfolge. Tippe auf einen Bus, dessen Pfeil bis zum Rand freie Bahn hat. Er belegt den nächsten freien Platz. Nur die erste Person darf einsteigen. Sind mehrere Busse passend, hat der zuerst angekommene Vorrang. Ein voller Bus fährt ab.
+![QR code for Busbande](docs/iphone.png)
 
-Die sechs Sonderregeln erscheinen schrittweise. Kurze und lange Busse haben drei und sechs Sitze. Ein markierter Bus öffnet die Schranke, ein Schlüsselbus das Schloss. Eine Kette verbindet zwei Busse, die gleichzeitig zwei freie Plätze brauchen. Das Fragezeichen verbirgt eine Farbe bis zum Erreichen der Spitze. Die Ampeln wechseln nach jedem gültigen Zug.
+## Run locally
 
-Das Zahnrad öffnet Einstellungen für Symbole, Klänge und Bewegung. Unter den Spielaktionen stehen die Version, die verlinkte kurze Commit-ID und der Link zum Repository. Im Zahnradmenü stehen auch die Version und der Quellcode-Link. Ein Fragezeichen öffnet die Spielregeln. Nach zwei Niederlagen gibt es kostenlose Tipps. Neustart stellt dasselbe Rätsel wieder her. Überspringen zählt weder als Sieg noch für die Anpassung der Schwierigkeit.
-
-## Lokal starten
-
-Das [offizielle Container-Image](https://github.com/mpwg/busbande/pkgs/container/busbande) steht für Linux auf AMD64 und ARM64 bereit. GitHub Actions veröffentlicht Releases unter ihrem Git-Tag, zum Beispiel `v1.0.0`, und Entwicklungsbuilds von `main` als `latest` sowie unter `sha-<vollständiger Commit>`.
+The [container image](https://github.com/mpwg/busbande/pkgs/container/busbande) supports Linux AMD64 and ARM64. Use a release tag, `latest` for the latest main build, or `sha-<commit>` for a specific main build.
 
 ```sh
 docker run --rm -p 127.0.0.1:8080:8080 ghcr.io/mpwg/busbande:latest
 ```
 
-Das Spiel ist dann unter [localhost:8080](http://localhost:8080/) erreichbar. Für den Zugriff von anderen Geräten die PWA über einen HTTPS-Reverse-Proxy bereitstellen.
+Open [localhost:8080](http://localhost:8080/). The standalone container serves the app at `/` and keeps its original root installation ID. Serve it over HTTPS for access from other devices.
 
-### Aus dem Quellcode starten
+### Build from source
 
-Für den Entwicklungsrechner sind Bun 1.5.0, rustup und ein Systemlinker vorgesehen. Rustup verwendet die in `rust-toolchain.toml` festgelegte Toolchain samt WebAssembly-Ziel. Der erste Build installiert die passende wasm-bindgen-CLI lokal unter `target/tools/`. Dieser Schritt kann einige Minuten dauern.
+Install Bun 1.5.0, rustup and a system linker. Rustup reads the toolchain and Wasm target from `rust-toolchain.toml`. The first build installs the matching wasm-bindgen CLI under `target/tools/`.
 
 ```sh
 bun install --frozen-lockfile
@@ -44,17 +42,11 @@ bun run build
 bun run start
 ```
 
-Der lokale Server liefert ausschließlich `dist/` unter [127.0.0.1:4173](http://127.0.0.1:4173/) aus. Nach Änderungen den Build wiederholen und das Spiel neu laden. Der Build übersetzt die Browsermodule und Worker von TypeScript in JavaScript. Ein neuer Build ersetzt den generierten Ordner `dist/`. Die Originalzeichnungen liegen unter `art/` und `web/`.
+The local server serves `dist/` at [127.0.0.1:4173](http://127.0.0.1:4173/). Each build replaces the generated directory. For a trusted HTTPS test host, set `BUSBANDE_HOST`, `TLS_CERT_FILE` and `TLS_KEY_FILE`. Keep private keys outside `dist/`.
 
-Für einen Gerätetest mit einem im Testnetz vertrauenswürdigen Zertifikat kann der Server an eine explizite Schnittstelle gebunden werden. Der Hostname muss zum Zertifikat passen. Schlüssel außerhalb von `dist/` aufbewahren.
+### Verify
 
-```sh
-BUSBANDE_HOST=spiel.test TLS_CERT_FILE=/pfad/cert.pem TLS_KEY_FILE=/pfad/key.pem bun run start
-```
-
-## Prüfen
-
-Playwright benötigt Chromium und WebKit, der lokale HTTPS-Test benötigt OpenSSL. Die umfangreiche Generatorprüfung läuft separat.
+The HTTPS tests use OpenSSL. Run the longer generator stress test separately.
 
 ```sh
 bun --bun playwright install chromium webkit
@@ -63,47 +55,39 @@ bun run test
 cargo test --release --locked -p puzzles --test series -- --ignored --nocapture
 ```
 
-Der [Prüfbericht](docs/pruefbericht.md) enthält Ergebnisse, Grenzen und die offene Geräteabnahme. Die Tests erzeugen eigene Ausgangslagen. In der ausgelieferten App gibt es keinen Schalter für vorgefertigte Rätsel.
+Chromium and WebKit automation simulate phone viewports. The [earlier test report](docs/pruefbericht.md) documents baseline measurements and the physical device checklist. Fixtures are injected from the test harness only.
 
-## Spieltechnik
+## Architecture
 
-| Ort | Aufgabe |
+| Location | Responsibility |
 | --- | --- |
-| `crates/rules` | Rust-Regeln, Hindernisse, Platzvergabe, Einstieg, Ereignisse und sichtbare Ansicht |
-| `crates/puzzles` | Konstruktion aus einer Fahrreihenfolge, Fairnessbeweis, Tipps, Vergleich der letzten Rätsel |
-| `crates/worker`, `web/tasks.ts` | Eigenes Wasm-Modul im Web Worker für Erzeugung und Prüfung |
-| `crates/web` | Rust-Sitzung, Einstellungen, Wertung und Prüfung des gespeicherten Zustands durch Wiederholung der Züge |
-| `crates/render` | Eigener wgpu-Renderer mit WGSL, WebGPU und WebGL 2 als Ersatz |
-| `web/board.ts` | Positionen, Animationen, HTML-Schaltflächen, sichtbare und vorlesbare Beschriftungen |
-| `web/main.ts`, `web/storage.ts`, `web/sw.ts` | Spielfluss, IndexedDB und Offlinebetrieb |
-| `scripts/` | Wasm-Build, Grafikatlas, Icons, versionierte Webdateien und lokaler Testserver |
+| `crates/rules` | Moves, blocking, boarding, events and observable state |
+| `crates/puzzles` | Generation, fairness checks, hints and recent puzzle history |
+| `crates/worker`, `web/tasks.ts` | Generation and validation in a dedicated Web Worker |
+| `crates/web` | Session, score, settings and replay-based save validation |
+| `crates/render` | wgpu renderer with WGSL, WebGPU and WebGL 2 fallback |
+| `web/board.ts`, `web/main.ts`, `web/i18n.ts` | Layout, controls, animation, localized text and accessible names |
+| `web/storage.ts`, `web/sw.ts` | IndexedDB, offline integrity, client coordination and updates |
+| `scripts/` | Wasm builds, atlas, icons, release checks, hosting and publication |
 
-**Fairness.** Der Prüfer rekonstruiert aus den freien Sitzen und der sichtbaren Schlange alle verbleibenden Farbmöglichkeiten. Solange sie gleich aussehen, muss derselbe Zug für jede Möglichkeit eine sichere Fortsetzung erlauben. Sobald sich die sichtbaren Ergebnisse unterscheiden, darf die Strategie verzweigen. Bei erschöpftem Suchbudget wird ein Entwurf verworfen. Auch der einfachere Ersatz durchläuft eine Prüfung. Ein Spieler kann weiterhin einen ungünstigen Zug machen und verlieren.
+**Fairness.** When several hidden queues look identical, a hint must allow a safe continuation for every possibility. Strategies may branch once the visible outcomes differ. Puzzles that exceed the validation budget are discarded. Fallback puzzles also pass validation.
 
-**Anpassung.** Die neun Schwierigkeitsstufen folgen dem Können. Eine Einführung pro neuer Regel und vereinfachte Ersatzrätsel bleiben ungewertet. Je fünf gewertete Rätsel bilden eine Gruppe. Vier oder fünf direkte Siege erhöhen die Stufe, null oder einer senken sie. Jeder Sieg zählt einmal. Ein Neustart nach einem Zug beendet den ersten Versuch. Die Rundennummer beeinflusst die Erzeugung nicht.
+**Difficulty.** There are nine tiers. Tutorials and simpler fallback puzzles are unranked. Four or five first-attempt wins in a group of five ranked puzzles increase the tier. Zero or one lowers it. Restarting after a move ends the first attempt. Each win counts once.
 
-**Lokale Daten.** Eine IndexedDB-Transaktion speichert Ausgangsrätsel, Zugfolge, vollständige Stellung, Profil, Hilfen und Einstellungen. Eine Revisionsnummer schützt vor konkurrierenden Fenstern. Der vorherige lokale Stand bleibt für eine ausdrücklich gewählte Wiederherstellung erhalten. Safari und die installierte App können separate Daten haben. Bei gelöschten Websitedaten gibt es keine externe Kopie.
+**Local data.** IndexedDB stores the initial puzzle, moves, state, profile, hints and settings in a transaction. The revision prevents a stale tab from overwriting a later save. The previous snapshot is available for explicit recovery. Language and volume use separate Busbande keys. Clearing site data removes local progress. There is no external backup.
 
-## Auslieferung und Updates
+## Releases and updates
 
-Die Spielversion folgt Semantic Versioning. Bei jeder Änderung wird die Version in `package.json` im selben Commit erhöht. Für ein Release den geprüften Commit mit einem passenden annotierten Tag versehen, zum Beispiel `git tag -a v1.2.0 -m "Busbande 1.2.0"`. Beim Push des Tags startet GitHub Actions die Veröffentlichung der Website und des Release-Images.
+Follow SemVer and update `package.json` in each commit. Keep save format 1 and rule version 1 readable across compatible upgrades. Test migrations before changing persistence. Tag the verified commit with an annotated `vMAJOR.MINOR.PATCH` tag. Pushing that tag publishes the website and container. Development builds show `-dev`. Tagged builds link the displayed commit and source directly to GitHub.
 
-Der [Cloudflare-Workflow](.github/workflows/cloudflare.yml) baut und prüft das Release, übernimmt die versionierten Dateien der zuvor ausgelieferten Version und veröffentlicht das Paket auf `games.gehri.xyz/busbande/`. Anschließend vergleicht er alle neuen Dateien über HTTPS mit dem Build und prüft Cache-Header sowie die MIME-Typen für Wasm und das Manifest. Der Workflow nutzt das GitHub-Secret `CLOUDFLARE_API_TOKEN` und die Repository-Variable `CLOUDFLARE_ACCOUNT_ID`.
+The [release workflow](.github/workflows/cloudflare.yml) checks the source revision, builds and tests the game, retains the previous assets by checksum, archives the tested package and uploads only the Busbande assets through the Cloudflare API. Only the deployment step receives `CLOUDFLARE_API_TOKEN` from secrets and `CLOUDFLARE_ACCOUNT_ID` from repository variables. The Worker, custom domain and routing for other games must remain intact.
 
-Ein Build am passenden Tag zeigt im Spiel und im Zahnradmenü die Release-Version, zum Beispiel `1.0.0`. Entwicklungsbuilds zeigen `-dev`. Bei lokalen Änderungen kommt `.dirty` hinzu. Bei Builds mit bekannter Revision führt die kurze Commit-ID im Spiel zum vollständigen Git-Commit. Das Verzeichnis `v-…/` wird weiterhin aus dem Build-Inhalt berechnet und dient der Offline-Aktualisierung.
+The public app lives at `/busbande/`. Keep the entry document and service worker together with `no-cache, no-transform`. Serve the content-addressed `v-…/` directories with immutable caching. Serve Wasm as `application/wasm` and the manifest as `application/manifest+json`. The workflow compares published bytes and response headers with the artifact.
 
-Busbande prüft beim Öffnen, Neuladen und Zurückkehren in den Vordergrund auf Updates. Nach vollständigem Download und erfolgreicher Prüfung aktiviert sich die neue Version auch bei weiteren offenen Fenstern. Beim Start und beim Zurückkehren wechselt das Spiel automatisch zum neuen Build, solange du noch nicht weiterspielst und der Spielstand gespeichert ist. Offene Runden können ihre bisherigen Dateien weiter offline verwenden.
+The service worker checks release digests before activating a build. Windows coordinate safe transitions while older clients retain their own assets. The game checks again on reconnection, return to the foreground and during long sessions. A failed save defers switching. Before a rollback, verify that the previous Worker version can read the stored state.
 
-1. Den Inhalt von `dist/` unter einer festen HTTPS-Adresse ausliefern. Für das Spiel ist kein Anwendungsserver nötig. Die App enthält keine Konten, Analyse- oder Synchronisierungsdienste.
-2. Auf dem Host das versionierte Verzeichnis `v-…/` vollständig bereitstellen. Wasm als `application/wasm`, ES-Module als `text/javascript` und das Manifest als `application/manifest+json` ausliefern. Die Dateien in diesem Verzeichnis können langfristig unveränderlich gecacht werden.
-3. `index.html` und `sw.js` gemeinsam umschalten und mit `Cache-Control: no-cache` ausliefern. Die Dateien bytegenau erhalten. Der Service Worker prüft die SHA-256-Werte beim Download. Ältere Versionsordner während der Übergangszeit erreichbar halten.
-4. Eine Runde spielen und in den Einstellungen die Offline-Bereitschaft prüfen. Alle Fenster schließen und im Flugmodus erneut öffnen. Auf dem iPhone vor der ersten eigentlichen Runde in Safari über „Teilen“ zum Home-Bildschirm hinzufügen. Unter Android die Installationsoption in Chrome verwenden.
-5. Für einen Rücksprung das zuvor archivierte Paket unter derselben Adresse aktivieren. Vorher die Kompatibilität der Regel- und Speicherformate prüfen. Format 1 unterstützt Regelversion 1. Bei einer inkompatiblen Version bleibt der bestehende Stand erhalten. Änderungen am Format brauchen einen getesteten Migrationspfad.
+After testing the public game, the Browser Games skill registers the validated artifact in the [shelf catalog](https://github.com/mpwg/games-index). Localized card descriptions live in `web/game.webmanifest`. Verify both languages, the game icon and the link back to the shelf.
 
-Für einen Rücksprung der öffentlichen Website steht die vorige Bereitstellung im Cloudflare-Worker `busbande` zur Verfügung. Vor dem Rücksprung die Kompatibilität der Regel- und Speicherformate prüfen.
+## License
 
-Die Schriftarten Lilita One und Nunito werden lokal ausgeliefert. Ihre Lizenztexte liegen bei den Webdateien. Ein Build übernimmt keine Dateien aus `inspiration/`.
-
-## Lizenz
-
-Busbande steht unter der [GNU Affero General Public License, Version 3 oder später](LICENSE.md) (`AGPL-3.0-or-later`). In den Spieleinstellungen führt der Quellcode-Link bei veröffentlichten Images zum Commit des laufenden Builds.
+Busbande is licensed under [AGPL-3.0-or-later](LICENSE.md). The settings dialog links to the source used by the running build. Lilita One and Nunito are served locally with their original license texts.

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import init, { createRenderer, type Renderer } from './render.js'
+import { t } from './i18n.js'
 import { atlas } from './atlas.js'
 import { icon, type Icon } from './icons.js'
 import { element as $ } from './dom.js'
@@ -18,7 +19,9 @@ type AnimatedEvent =
   Extract<MoveEvent, { type: 'exit' | 'board' | 'depart' }> | { type: 'arrive'; id: number }
 type Motion = AnimatedEvent & { t: number }
 
-const directions = { up: 'oben', right: 'rechts', down: 'unten', left: 'links' }
+// These indices follow the sprite order in art/sprites.ts.
+const colors = ['vermilion', 'white', 'blue', 'mint', 'yellow', 'plum'] as const
+const signs = ['heart', 'diamond', 'circle', 'plus', 'star', 'crescent'] as const
 const degrees = { up: 270, right: 0, down: 90, left: 180 }
 const find = <T extends { id: number }>(all: T[], id: number) => all.find((b) => b.id === id)
 const vertical = (b: Bus) => b.dir === 'up' || b.dir === 'down'
@@ -26,8 +29,8 @@ const cells = (b: Pick<Bus, 'capacity'>) => (b.capacity === 6 ? 3 : 2)
 const byPosition = (a: Bus, b: Bus) => a.y - b.y || a.x - b.x
 
 export function group(c: number | null | undefined, symbols = true) {
-  if (c == null) return 'verdeckt'
-  return atlas.names[c] + (symbols ? ' · ' + atlas.signs[c] : '')
+  if (c == null) return t('hidden')
+  return t(colors[c]) + (symbols ? ' · ' + t(signs[c]) : '')
 }
 
 export function passenger(c: number | null, symbols: boolean, i: number) {
@@ -43,15 +46,7 @@ export function passenger(c: number | null, symbols: boolean, i: number) {
 }
 
 export function describe(b: Bus, symbols: boolean) {
-  return (
-    group(b.color, symbols) +
-    ', nach ' +
-    directions[b.dir] +
-    ', Reihe ' +
-    (b.y + 1) +
-    ', Spalte ' +
-    (b.x + 1)
-  )
+  return t('bus', { group: group(b.color, symbols), direction: t(b.dir), row: b.y + 1, column: b.x + 1 })
 }
 
 export function reason(block: Block, s: Snapshot) {
@@ -59,19 +54,19 @@ export function reason(block: Block, s: Snapshot) {
   const name = bus ? describe(bus, s.settings.symbols) : ''
   switch (block.type) {
     case 'busy':
-      return 'Im Weg steht ' + name + '.'
+      return t('inWay', { bus: name })
     case 'slots':
-      return block.needed === 2 ? 'Das Paar braucht zwei freie Plätze.' : 'Kein Stellplatz frei.'
+      return block.needed === 2 ? t('pairNeedsSpace') : t('full')
     case 'gate':
-      return 'Die Schranke öffnet sich durch ' + name + '.'
+      return t('gateBlock', { bus: name })
     case 'key':
-      return 'Den Schlüssel hat ' + name + '.'
+      return t('keyBlock', { bus: name })
     case 'light':
-      return 'Rot für ' + name + '. Die Ampel wechselt nach jedem Zug.'
+      return t('lightBlock', { bus: name })
     case 'crossing':
-      return 'Die Wege des Paars kreuzen sich.'
+      return t('crossing')
     default:
-      return 'Dieser Bus kann gerade nicht fahren.'
+      return t('blocked')
   }
 }
 
@@ -82,16 +77,15 @@ function features(b: Bus, view: View, symbols: boolean) {
     badges.push([
       'pair',
       b.id < other.id ? '1' : '2',
-      'Gekoppelt mit ' +
-        describe(other, symbols) +
-        (b.id < other.id ? ', fährt zuerst' : ', fährt danach'),
+      t(b.id < other.id ? 'pairedFirst' : 'pairedNext', { bus: describe(other, symbols) }),
     ])
   }
-  if (b.light != null) badges.push(b.light === view.phase ? ['go', '', 'Grün'] : ['stop', '', 'Rot'])
-  if (b.gate != null) badges.push(['gate', '', 'Schranke'])
-  if (b.key != null) badges.push(['lock', '', 'Abgeschlossen'])
-  if (view.buses.some((v) => v.key === b.id)) badges.push(['key', '', 'Trägt den Schlüssel'])
-  if (view.buses.some((v) => v.gate === b.id)) badges.push(['gate', '↑', 'Öffnet die Schranke'])
+  if (b.light != null)
+    badges.push(b.light === view.phase ? ['go', '', t('greenLight')] : ['stop', '', t('redLight')])
+  if (b.gate != null) badges.push(['gate', '', t('gate')])
+  if (b.key != null) badges.push(['lock', '', t('locked')])
+  if (view.buses.some((v) => v.key === b.id)) badges.push(['key', '', t('carriesKey')])
+  if (view.buses.some((v) => v.gate === b.id)) badges.push(['gate', '↑', t('opensGate')])
   return badges
 }
 
@@ -145,7 +139,7 @@ export class Board {
     src.width = atlas.width
     src.height = atlas.height
     const ctx = src.getContext('2d')
-    if (!ctx) throw Error('Canvas 2D nicht verfügbar')
+    if (!ctx) throw Error('2D canvas unavailable')
     ctx.drawImage(image, 0, 0)
     this.pixels = new Uint8Array(ctx.getImageData(0, 0, src.width, src.height).data.buffer)
     await this.connect()
@@ -216,7 +210,10 @@ export class Board {
     $('queue').replaceChildren(...line.map((c, i) => passenger(c, symbols, i)))
     $('queue').scrollLeft = 0
     $('count').textContent = String(line.length)
-    $('people').setAttribute('aria-label', line.length + ' Fahrgäste, ganze Warteschlange anzeigen')
+    $('people').setAttribute(
+      'aria-label',
+      t(line.length === 1 ? 'passenger' : 'passengers', { count: line.length }),
+    )
   }
 
   bays() {
@@ -228,10 +225,9 @@ export class Board {
       const b = parked.find((b) => b.slot === i)
       bay.className = b ? 'bay taken' : 'bay'
       bay.setAttribute('role', 'img')
-      const name = 'Platz ' + (i + 1) + ', '
       if (!b) {
         bay.textContent = 'P'
-        bay.setAttribute('aria-label', name + 'frei')
+        bay.setAttribute('aria-label', t('freeBay', { slot: i + 1 }))
       } else {
         const n = document.createElement('span')
         n.className = 'filled'
@@ -241,19 +237,18 @@ export class Board {
         if (same.length > 1 && same[0] === b) {
           const label = document.createElement('span')
           label.className = 'first-arrival'
-          label.textContent = 'Zuerst'
+          label.textContent = t('first')
           bay.append(label)
         }
         bay.setAttribute(
           'aria-label',
-          name +
-            group(b.color, this.snapshot.settings.symbols) +
-            ', ' +
-            b.filled +
-            ' von ' +
-            b.capacity +
-            ' besetzt, Ankunft ' +
-            (parked.indexOf(b) + 1),
+          t('parked', {
+            slot: i + 1,
+            group: group(b.color, this.snapshot.settings.symbols),
+            filled: b.filled,
+            capacity: b.capacity,
+            order: parked.indexOf(b) + 1,
+          }),
         )
       }
       el.append(bay)
@@ -295,9 +290,9 @@ export class Board {
         'aria-label',
         [
           describe(b, s.settings.symbols),
-          b.capacity + ' Sitze',
+          t('seats', { count: b.capacity }),
           ...extra.map((e) => e[2]),
-          block ? reason(block, s) : 'Ausfahrt frei',
+          block ? reason(block, s) : t('clearExit'),
         ].join(', '),
       )
       const badges = document.createElement('span')
@@ -395,7 +390,7 @@ export class Board {
         return
       }
     } catch (err) {
-      console.warn('Grafik wird neu aufgebaut', err)
+      console.warn('Restoring graphics', err)
     }
     this.connect(true).catch(this.fail)
   }

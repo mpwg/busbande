@@ -22,7 +22,8 @@
   --platform: clamp(54px, 8.5dvh, 78px);
   --road: clamp(65px, 10.5dvh, 100px);
   --controls: clamp(61px, 9dvh, 84px);
-  --version-height: 20px;
+  --version-height: 54px;
+  --min-yard: min(302px, 30dvh);
   --coach: clamp(72px, 10dvh, 100px);
   --play: min(520px, 100vw);
   font-family: Nunito, sans-serif;
@@ -53,7 +54,7 @@ main {
   height: min(100dvh, 1050px);
   min-height: calc(
     var(--top) + var(--bottom) + var(--head) + var(--platform) + var(--road) + var(--controls) +
-      var(--coach) + var(--version-height) + 302px
+      var(--coach) + var(--version-height) + var(--min-yard)
   );
   display: flex;
   flex-direction: column;
@@ -81,6 +82,7 @@ button {
 button:disabled {
   cursor: wait;
 }
+a:focus-visible,
 button:focus-visible,
 select:focus-visible,
 input:focus-visible,
@@ -313,7 +315,7 @@ h1 span {
 }
 #yard {
   flex: 1;
-  min-height: 310px;
+  min-height: var(--min-yard);
   container-type: size;
   display: grid;
   place-items: center;
@@ -480,15 +482,49 @@ nav {
 .build-info {
   flex: none;
   display: flex;
-  flex-wrap: wrap;
+  align-items: center;
   justify-content: center;
-  column-gap: 12px;
-  padding-inline: 4%;
+  gap: 10px;
+  min-height: var(--version-height);
+  padding: 6px 2% 2px;
   font-size: 12px;
-  line-height: var(--version-height);
 }
 .build-info a {
   color: inherit;
+}
+.revision {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  column-gap: 10px;
+  line-height: 21px;
+  max-width: 208px;
+  text-align: center;
+}
+#play-version {
+  width: 100%;
+}
+#all-games {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  flex: none;
+  padding: 0 11px;
+  background: var(--cream);
+  border: 2px solid var(--ink);
+  border-radius: 14px;
+  font-size: 14px;
+  line-height: 1;
+  box-shadow:
+    inset 0 -3px #f4d18e,
+    0 2px var(--ink);
+}
+#volume {
+  width: 50%;
+  margin: 0;
+  height: 36px;
+  cursor: pointer;
 }
 .action {
   height: 100%;
@@ -618,10 +654,14 @@ label input {
 }
 select {
   padding: 7px 3px;
-  max-width: 50%;
+  max-width: 60%;
+  min-height: 44px;
   border: 2px solid var(--ink);
   border-radius: 10px;
   background: white;
+}
+#reduce {
+  width: 60%;
 }
 #offline {
   font-size: 14px;
@@ -673,8 +713,15 @@ select {
   #message {
     font-size: 13px;
   }
+  .build-info {
+    gap: 6px;
+    font-size: 11.5px;
+  }
+  .revision {
+    column-gap: 5px;
+  }
   .action {
-    font-size: 14px;
+    font-size: 13px;
   }
 }
 @media (max-height: 665px) {
@@ -697,9 +744,6 @@ select {
   }
   #coach img {
     width: 46px;
-  }
-  #yard {
-    min-height: 302px;
   }
 }
 @media (prefers-contrast: more) {

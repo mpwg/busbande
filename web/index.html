@@ -1,11 +1,11 @@
 <!doctype html>
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
-<html lang="de">
+<html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#8fdaef" />
-    <title>Busbande · Ein Buspuzzle</title>
+    <title>Busbande · A bus puzzle</title>
     <link rel="manifest" href="./__RELEASE__/game.webmanifest" />
     <link rel="icon" href="./__RELEASE__/icon192.png" />
     <link rel="apple-touch-icon" href="./__RELEASE__/apple.png" />
@@ -16,70 +16,74 @@
     <div class="sky" aria-hidden="true"></div>
     <main>
       <header>
-        <button
-          id="options"
-          class="round"
-          aria-label="Einstellungen"
-          data-icon="settings"
-          disabled
-        ></button>
+        <button id="options" class="round" aria-label="Settings" data-icon="settings" disabled></button>
         <div class="brand">
           <h1>Bus<span>bande</span></h1>
-          <div id="round">Runde 1</div>
+          <div id="round">Round 1</div>
         </div>
-        <button id="help" class="round" aria-label="Spielregeln" data-icon="help" disabled></button>
+        <button id="help" class="round" aria-label="How to play" data-icon="help" disabled></button>
       </header>
       <div id="scene">
-        <section id="platform" aria-label="Warteschlange">
+        <section id="platform" aria-label="Passenger queue">
           <div class="stop" aria-hidden="true">H</div>
           <div
             id="queue"
             role="list"
-            aria-label="Reihenfolge der Fahrgäste, vorne links"
+            aria-label="Passenger order, starting on the left"
             tabindex="0"
           ></div>
-          <button id="people" aria-label="Ganze Warteschlange anzeigen" disabled>
+          <button id="people" aria-label="Show the full queue" disabled>
             <b id="count">…</b><i data-icon="next"></i>
           </button>
         </section>
-        <section id="road" aria-label="Haltestelle">
+        <section id="road" aria-label="Bus stop">
           <div class="markings"></div>
           <div id="bays"></div>
           <div class="markings"></div>
         </section>
-        <section id="yard" aria-label="Parkplatz">
+        <section id="yard" aria-label="Parking lot">
           <div id="lot">
-            <div id="grid" role="group" aria-label="Busse"></div>
+            <div id="grid" role="group" aria-label="Buses"></div>
           </div>
         </section>
         <canvas id="surface" aria-hidden="true"></canvas>
       </div>
       <div id="coach">
         <img alt="" src="./__RELEASE__/fips.svg" draggable="false" />
-        <div id="message" role="status" aria-atomic="true">Fips macht die Busse startklar …</div>
+        <div id="message" role="status" aria-atomic="true">Fips is getting the buses ready…</div>
       </div>
-      <nav aria-label="Aktionen">
-        <button id="restart" class="action" disabled><i data-icon="again"></i>Neustart</button>
-        <button id="hint" class="action" aria-disabled="true" disabled>
-          <i data-icon="bulb"></i>Tipp
+      <nav id="actions" aria-label="Actions">
+        <button id="restart" class="action" disabled>
+          <i data-icon="again"></i><span id="restart-label">Restart</span>
         </button>
-        <button id="skip" class="action" disabled><i data-icon="skip"></i>Überspringen</button>
+        <button id="hint" class="action" aria-disabled="true" disabled>
+          <i data-icon="bulb"></i><span id="hint-label">Hint</span>
+        </button>
+        <button id="skip" class="action" disabled>
+          <i data-icon="skip"></i><span id="skip-label">Skip</span>
+        </button>
       </nav>
       <footer class="build-info">
-        <span id="play-version">Version __GAME_VERSION__</span>
-        __GAME_COMMIT__
-        <a href="https://github.com/mpwg/busbande" target="_blank" rel="noopener noreferrer"
-          >Repository</a
-        >
+        <a id="all-games" href="https://games.gehri.xyz/">All games</a>
+        <div class="revision">
+          <span id="play-version">Version __GAME_VERSION__</span>
+          __GAME_COMMIT__
+          <a href="https://github.com/mpwg/busbande" target="_blank" rel="noopener noreferrer"
+            >Repository</a
+          >
+        </div>
       </footer>
     </main>
     <dialog id="panel" aria-labelledby="heading">
       <div class="sheet">
         <h2 id="heading"></h2>
-        <button class="round" id="close" aria-label="Schließen" data-icon="close"></button>
+        <button class="round" id="close" aria-label="Close" data-icon="close"></button>
         <div id="content"></div>
       </div>
     </dialog>
-    <noscript>Busbande braucht JavaScript und WebAssembly.</noscript>
+    <noscript
+      >Busbande needs JavaScript and WebAssembly.
+      <span lang="de">Busbande braucht JavaScript und WebAssembly.</span></noscript
+    >
   </body>
 </html>

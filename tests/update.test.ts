@@ -23,6 +23,7 @@ async function site(mount = '', engine = chromium) {
   const browser = await engine.launch()
   onTestFinished(() => browser.close())
   const context = await browser.newContext({
+    locale: 'de-AT',
     viewport: { width: 390, height: 844 },
     isMobile: true,
     hasTouch: true,
@@ -275,4 +276,40 @@ test('interrupted first install announces offline availability only after a retr
   await page.reload()
   await page.waitForSelector('.bus')
   await ready(page, release)
+})
+
+test('pending update resumes after a failed save is retried', async () => {
+  const { open, root, release } = await site('busbande/')
+  const page = await open()
+  await ready(page, release)
+  await page.evaluate(() => {
+    const put = IDBObjectStore.prototype.put
+    IDBObjectStore.prototype.put = function (value: unknown, key?: IDBValidKey) {
+      IDBObjectStore.prototype.put = put
+      const request = put.call(this, value, key)
+      this.transaction.abort()
+      return request
+    }
+  })
+  const bus = page.locator('.bus[aria-label*="Ausfahrt frei"]').first()
+  const id = Number(await bus.getAttribute('data-bus'))
+  await bus.tap()
+  await page.getByText('Speichern fehlgeschlagen', { exact: true }).waitFor()
+  await deploy(root, release)
+  await page.evaluate(async () => {
+    const registration = await navigator.serviceWorker.ready
+    await registration.update()
+  })
+  await page.waitForFunction(async () => Boolean((await navigator.serviceWorker.ready).waiting))
+  // Give the waiting worker a complete activation attempt. It must keep the old page alive.
+  await page.waitForTimeout(1600)
+  assert.equal(await page.evaluate(async () => !!(await navigator.serviceWorker.ready).waiting), true)
+  assert.equal((await round(page)).snapshot.round.moves.length, 0)
+  await page.click('dialog .primary')
+  await page.waitForFunction(
+    (version) => document.querySelector('#play-version')?.textContent === version,
+    nextVersion,
+  )
+  await page.waitForSelector('.bus')
+  assert.deepEqual((await round(page)).snapshot.round.moves, [id])
 })

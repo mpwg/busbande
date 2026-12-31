@@ -8,6 +8,21 @@ import { ring, unlock, type Sound } from './sound.js'
 import { icon, type Icon } from './icons.js'
 import { element as $ } from './dom.js'
 import type { Move, PuzzleProfile, Snapshot } from './game-types.js'
+import { chooseLanguage, language, setLanguage, t, type Message } from './i18n.js'
+
+function preference(key: 'language' | 'volume', value?: string) {
+  try {
+    if (value !== undefined) localStorage.setItem('busbande.' + key, value)
+    return localStorage.getItem('busbande.' + key)
+  } catch {
+    // If persistent storage is blocked, the setting still works in this window.
+    return null
+  }
+}
+setLanguage(chooseLanguage(navigator.languages, preference('language')))
+const savedVolume = Number(preference('volume') ?? 100)
+let volume = Number.isFinite(savedVolume) && savedVolume >= 0 && savedVolume <= 100 ? savedVolume : 100
+
 const board = new Board(tap, graphicsError)
 const puzzles = new Puzzles()
 const store = new LocalGame()
@@ -15,19 +30,18 @@ const panel = $('panel', HTMLDialogElement)
 const read = (): Snapshot => JSON.parse(game.project())
 const reduced = () => snapshot.settings.reduce ?? matchMedia('(prefers-reduced-motion: reduce)').matches
 const sound = (name: Sound) => {
-  if (snapshot?.settings.sound) ring(name)
+  if (snapshot?.settings.sound) ring(name, volume)
 }
 const rules = [
-  'Tippe auf einen freien Bus. Wer vorne steht, steigt zuerst ein.',
-  'Kurze Busse haben 3 Sitze, lange 6. Erst volle Busse fahren ab.',
-  'Der Bus mit dem Pfeil an der Schranke öffnet den Weg.',
-  'Busse mit Kette starten zusammen. Dafür brauchst du zwei freie Plätze.',
-  'Das Fragezeichen zeigt seine Farbe erst ganz vorne. Du kannst ohne Raten gewinnen.',
-  'Schicke zuerst den Bus mit dem Schlüssel los. Er öffnet das Schloss.',
-  'Nach jedem Zug wechselt die Ampel. Nur Grün hat freie Fahrt.',
-]
-const offlineText = () =>
-  offline ? 'Alle Spieldateien sind offline verfügbar.' : 'Offline-Verfügbarkeit noch nicht bestätigt.'
+  'ruleStart',
+  'ruleSeats',
+  'ruleGate',
+  'rulePair',
+  'ruleHidden',
+  'ruleKey',
+  'ruleLight',
+] as const
+const offlineText = () => t(offline ? 'offlineReady' : 'offlinePending')
 let game: Game,
   snapshot: Snapshot,
   busy = true,
@@ -39,10 +53,47 @@ let game: Game,
 let storageConflict = false,
   dismiss: (() => void) | null = null
 let reloadAfterUpdate = true,
-  updateReady = false
-function message(str: string) {
-  $('message').textContent = str
+  updateReady = false,
+  reloading = false
+let idleTimer: number | undefined
+// Keep the event behind the current message so a language change preserves a hint or block.
+let currentMessage = () => t('startup')
+function message(render = guidance) {
+  currentMessage = render
+  $('message').textContent = render()
 }
+
+function updateLabels() {
+  $('round').textContent = t('round', { number: snapshot?.number ?? 1 })
+  $('hint').setAttribute('aria-label', t(!snapshot || snapshot.losses < 2 ? 'hintLocked' : 'hint'))
+}
+function localize() {
+  document.documentElement.lang = language
+  document.title = t('title')
+  const labels: Record<string, Message> = {
+    options: 'settings',
+    help: 'rules',
+    platform: 'queue',
+    queue: 'queueOrder',
+    people: 'showQueue',
+    road: 'stop',
+    yard: 'lot',
+    grid: 'buses',
+    actions: 'actions',
+    close: 'close',
+  }
+  for (const [id, key] of Object.entries(labels)) $(id).setAttribute('aria-label', t(key))
+  for (const action of ['restart', 'hint', 'skip'] as const) $(action + '-label').textContent = t(action)
+  $('all-games').textContent = t('allGames')
+  updateLabels()
+  message(currentMessage)
+  if (snapshot) {
+    const highlighted = $('grid').querySelector<HTMLElement>('.hinted')?.dataset.bus
+    board.show(snapshot)
+    if (highlighted !== undefined) board.highlight(Number(highlighted), true)
+  }
+}
+localize()
 function button(text: string, fn: () => void, primary = false, id = '') {
   const b = document.createElement('button')
   b.textContent = text
@@ -86,12 +137,8 @@ function enable(active: boolean, gridActive = active) {
 }
 function graphicsError(err: unknown) {
   console.error(err)
-  sheet(
-    'Grafik pausiert',
-    '<p>Die Grafik konnte nicht gestartet werden. Prüfe, ob die Grafikbeschleunigung aktiv ist.</p>',
-    null,
-  )
-  button('Neu laden', () => location.reload(), true)
+  sheet(t('graphicsPaused'), '<p>' + t('graphicsMessage') + '</p>', null)
+  button(t('reload'), () => location.reload(), true)
 }
 function errorSheet(title: string, text: string, action: string, retry: () => void) {
   sheet(title, '<p>' + text + '</p>', null)
@@ -99,20 +146,11 @@ function errorSheet(title: string, text: string, action: string, retry: () => vo
 }
 function storageWarning() {
   if (storageConflict) {
-    return errorSheet(
-      'Neuerer Spielstand',
-      'Ein anderes Fenster hat bereits gespeichert. Dein letzter Zug wurde hier nicht übernommen.',
-      'Spielstand laden',
-      () => location.reload(),
-    )
+    return errorSheet(t('conflict'), t('conflictMessage'), t('load'), () => location.reload())
   }
-  sheet(
-    'Speichern fehlgeschlagen',
-    '<p>Dein aktueller Zug ist nur in diesem Fenster verfügbar. Gib bei Bedarf Speicherplatz frei und versuche es erneut.</p>',
-    null,
-  )
+  sheet(t('saveError'), '<p>' + t('saveMessage') + '</p>', null)
   button(
-    'Erneut speichern',
+    t('retrySave'),
     async () => {
       hide()
       if (!store.db) return location.reload()
@@ -121,10 +159,10 @@ function storageWarning() {
     },
     true,
   )
-  button('Hier weiterspielen', () => {
+  button(t('continueHere'), () => {
     volatile = true
     hide()
-    message('Achtung, dein Fortschritt ist nur in diesem Fenster verfügbar.')
+    message(() => t('volatile'))
     result()
   })
 }
@@ -133,7 +171,10 @@ async function save(recovering = false) {
   const serial = ++generation
   try {
     await store.save(game.save(), recovering)
-    if (serial === generation) unsaved = false
+    if (serial === generation) {
+      unsaved = false
+      applyUpdate()
+    }
   } catch (e) {
     if (serial !== generation) return
     unsaved = true
@@ -142,46 +183,42 @@ async function save(recovering = false) {
   }
 }
 
-function applyUpdate() {
-  const canReload = () =>
-    updateReady && reloadAfterUpdate && !document.hidden && !busy && !volatile && !unsaved
-  if (!canReload()) return
+async function canSwitch() {
   const pending = store.queue
-  void pending.then(
-    () => {
-      if (pending !== store.queue || !canReload()) return
-      reloadAfterUpdate = false
-      location.reload()
-    },
-    () => {},
-  )
+  try {
+    await pending
+  } catch {
+    return false
+  }
+  return pending === store.queue && !busy && !volatile && !unsaved && !pendingTaps?.size
+}
+
+function applyUpdate() {
+  const ready = () => updateReady && reloadAfterUpdate && !reloading && !document.hidden
+  if (!ready()) return
+  void canSwitch().then((safe) => {
+    if (!safe || !ready()) return
+    reloading = true
+    location.reload()
+  })
 }
 
 function guidance() {
   const { view, settings, level, intro } = snapshot
-  if (intro && level === 0 && snapshot.turn === 0)
-    return 'Vorne wartet ' + group(view.queue[0], settings.symbols) + '. Tippe auf einen passenden Bus.'
-  if (intro && level > 0 && rules[level]) return rules[level]
   const next = group(view.queue[0], settings.symbols)
+  if (intro && level === 0 && snapshot.turn === 0) return t('firstMove', { group: next })
+  if (intro && level > 0 && rules[level]) return t(rules[level])
   const ready = view.buses.some((b) => !snapshot.blocks[b.id] && b.color === view.queue[0])
-  return (
-    'Vorne wartet ' +
-    next +
-    (ready ? '. Schicke einen passenden Bus los.' : '. Mache zuerst den Weg frei.')
-  )
+  return t(ready ? 'ready' : 'clearPath', { group: next })
 }
-function display(focus = false, info = '') {
+function display(focus = false, info = guidance) {
   const focused = document.activeElement
   const focusedBus = focused instanceof HTMLElement ? Number(focused.dataset.bus) : NaN
   snapshot = read()
   board.show(snapshot)
-  $('round').textContent = 'Runde ' + snapshot.number
+  updateLabels()
   $('hint').setAttribute('aria-disabled', String(snapshot.losses < 2))
-  $('hint').setAttribute(
-    'aria-label',
-    snapshot.losses < 2 ? 'Tipp, verfügbar nach zwei Niederlagen' : 'Tipp',
-  )
-  message(info || guidance())
+  message(info)
   enable(true)
   puzzles.prepare(snapshot)
   if (focus) board.focus(focusedBus)
@@ -231,37 +268,31 @@ function result() {
   const fips = '<img alt="" src="' + $('coach').querySelector('img')?.src + '">'
   if (win) {
     sheet(
-      'Alle an Bord!',
+      t('won'),
       fips +
-        '<p>Runde ' +
-        snapshot.number +
-        ' geschafft. Du hast insgesamt ' +
-        snapshot.wins +
-        (snapshot.wins === 1 ? ' Rätsel gelöst.' : ' Rätsel gelöst.') +
+        '<p>' +
+        t(snapshot.wins === 1 ? 'oneWin' : 'manyWins', {
+          number: snapshot.number,
+          wins: snapshot.wins,
+        }) +
         '</p>',
       null,
     )
-    button('Nächste Runde', () => next(false), true, 'next')
+    button(t('next'), () => next(false), true, 'next')
     celebrate()
   } else {
     const free = snapshot.view.slots - snapshot.view.parked.length
-    const detail = free ? 'Kein Bus kann mehr ausfahren.' : 'Alle Stellplätze sind belegt.'
+    const detail = t(free ? 'blockedLoss' : 'fullLoss', {
+      group: group(snapshot.view.queue[0], snapshot.settings.symbols),
+    })
     sheet(
-      'Stau an der Haltestelle',
-      fips +
-        '<p>' +
-        detail +
-        ' Vorne wartet ' +
-        group(snapshot.view.queue[0], snapshot.settings.symbols) +
-        '.</p>' +
-        (snapshot.losses < 2
-          ? '<p>Nach der nächsten Niederlage bekommst du einen kostenlosen Tipp.</p>'
-          : ''),
+      t('lost'),
+      fips + '<p>' + detail + '</p>' + (snapshot.losses < 2 ? '<p>' + t('hintComing') + '</p>' : ''),
       null,
     )
-    button('Noch einmal', () => restart(), true, 'retry')
-    if (snapshot.losses >= 2) button('Mit Tipp neu starten', () => restart(true), false, 'retryHint')
-    button('Überspringen', skip, false, 'pass')
+    button(t('again'), () => restart(), true, 'retry')
+    if (snapshot.losses >= 2) button(t('withHint'), () => restart(true), false, 'retryHint')
+    button(t('skip'), skip, false, 'pass')
   }
 }
 
@@ -269,16 +300,11 @@ async function next(skipRound: boolean) {
   enable(false)
   puzzles.stopHint()
   hide()
-  message('Fips prüft das nächste Rätsel …')
+  message(() => t('checking'))
   const profile: PuzzleProfile = JSON.parse(game.project())
   const candidate = await puzzles.next(profile)
   if (!candidate || !game.install(candidate, skipRound)) {
-    return errorSheet(
-      'Noch kein neues Rätsel',
-      'Die Prüfung konnte nicht abgeschlossen werden. Dein bisheriger Stand bleibt erhalten.',
-      'Erneut versuchen',
-      () => next(skipRound),
-    )
+    return errorSheet(t('noPuzzle'), t('checkFailed'), t('retry'), () => next(skipRound))
   }
   await save()
   display(skipRound)
@@ -296,44 +322,35 @@ function restart(withHint = false) {
   if (withHint) hint()
 }
 function skip() {
-  sheet(
-    'Rätsel überspringen',
-    '<p>Du bekommst ein neues Rätsel. Dieses zählt weder als Sieg noch für deine Schwierigkeit.</p>',
-    () => {
-      hide()
-      result()
-    },
-  )
-  button('Überspringen', () => next(true), true, 'confirmSkip')
-  button('Zurück', () => dismiss?.())
+  sheet(t('skipPuzzle'), '<p>' + t('skipMessage') + '</p>', () => {
+    hide()
+    result()
+  })
+  button(t('skip'), () => next(true), true, 'confirmSkip')
+  button(t('back'), () => dismiss?.())
 }
 
 async function hint() {
   if (snapshot.losses < 2) {
-    message(
-      snapshot.losses === 1
-        ? 'Noch ein Fehlversuch, dann helfe ich dir.'
-        : 'Nach zwei Niederlagen zeige ich dir kostenlos einen sicheren Zug.',
-    )
+    message(() => t(snapshot.losses === 1 ? 'hintSoon' : 'hintWait'))
     return
   }
   const position = game.request_hint()
   if (!position) return
   const current = snapshot
-  message('Fips sucht eine sichere Ausfahrt …')
+  message(() => t('solving'))
   save()
   const advice = await puzzles.hint(position)
   if (busy || !advice || current !== snapshot) return
   puzzles.prepare(snapshot)
-  if (advice === 'unknown') return message('Noch kein sicherer Zug gefunden. Versuche den Tipp erneut.')
-  if (advice === 'restart')
-    return message('Von hier gibt es keinen sicheren Weg mehr. Starte die Runde neu.')
+  if (advice === 'unknown') return message(() => t('hintUnknown'))
+  if (advice === 'restart') return message(() => t('hintRestart'))
   const id = Number(advice)
   const bus = snapshot.view.buses.find((b) => b.id === id)
   if (!bus) return
   board.highlight(id, true)
   sound('tip')
-  message('Sicherer Zug für ' + describe(bus, snapshot.settings.symbols) + '.')
+  message(() => t('hintMove', { bus: describe(bus, snapshot.settings.symbols) }))
 }
 
 async function tap(s: Snapshot, id: number) {
@@ -362,7 +379,7 @@ async function playBus(s: Snapshot, id: number) {
   if (!move) return
   if ('block' in move) {
     board.highlight('id' in move.block ? move.block.id : id)
-    message(reason(move.block, snapshot))
+    message(() => reason(move.block, snapshot))
     sound('blocked')
     return
   }
@@ -375,12 +392,14 @@ async function playBus(s: Snapshot, id: number) {
   await saved
   const view = read().view
   const waiting = view.slots - view.parked.length
-  const info =
-    (count === 0 ? 'Niemand' : String(count)) +
-    ' eingestiegen. ' +
-    waiting +
-    (waiting === 1 ? ' Platz frei.' : ' Plätze frei.') +
-    (view.queue.length ? ' Vorne wartet ' + group(view.queue[0], s.settings.symbols) + '.' : '')
+  const info = () =>
+    [
+      count === 0 ? t('noBoarding') : t('boarded', { count }),
+      t(waiting === 1 ? 'oneFree' : 'manyFree', { count: waiting }),
+      view.queue.length ? t('front', { group: group(view.queue[0], snapshot.settings.symbols) }) : '',
+    ]
+      .filter(Boolean)
+      .join(' ')
   if (view.outcome !== 'playing') sound(view.outcome)
   else if (reduced() && count) sound('board')
   display(focus || $('grid').contains(document.activeElement), info)
@@ -389,22 +408,68 @@ async function playBus(s: Snapshot, id: number) {
 function options() {
   const settings = snapshot.settings
   sheet(
-    'Einstellungen',
+    t('settings'),
     '<div class="stat">' +
       icon('cup') +
-      ' Gelöste Rätsel <b>' +
-      snapshot.wins +
+      ' ' +
+      t('solved') +
+      ' <b>' +
+      snapshot.wins.toLocaleString(language) +
       '</b></div>' +
-      '<label>Gruppensymbole<input type="checkbox" id="symbols"></label>' +
-      '<label>Klänge<input type="checkbox" id="sound"></label>' +
-      '<label>Bewegung<select id="reduce"><option value="auto">Wie im System</option><option value="true">Reduziert</option><option value="false">Normal</option></select></label>' +
+      '<label>' +
+      t('language') +
+      '<select id="language"><option lang="de" value="de">Deutsch</option><option lang="en" value="en">English</option></select></label>' +
+      '<label>' +
+      t('symbols') +
+      '<input type="checkbox" id="symbols"></label>' +
+      '<label>' +
+      t('sound') +
+      '<input type="checkbox" id="sound"></label>' +
+      '<label>' +
+      t('volume') +
+      '<input id="volume" type="range" min="0" max="100"></label>' +
+      '<label>' +
+      t('motion') +
+      '<select id="reduce"><option value="auto">' +
+      t('system') +
+      '</option><option value="true">' +
+      t('reduced') +
+      '</option><option value="false">' +
+      t('normal') +
+      '</option></select></label>' +
       '<p id="offline">' +
       offlineText() +
       '</p>' +
-      '<p>Dein Spielstand bleibt lokal. Beim Löschen der Websitedaten geht er verloren. Die installierte App und der Browser können getrennte Spielstände haben.</p>' +
+      '<p>' +
+      t('localSave') +
+      '</p>' +
       '<p><span id="game-version">Version __GAME_VERSION__</span><br>' +
-      '<a href="https://github.com/mpwg/busbande/tree/__SOURCE_REVISION__" target="_blank" rel="noopener noreferrer">Quellcode (AGPL-3.0-or-later)</a></p>',
+      '<a href="https://github.com/mpwg/busbande/tree/__SOURCE_REVISION__" target="_blank" rel="noopener noreferrer">' +
+      t('source') +
+      '</a></p>',
   )
+  const locale = $('language', HTMLSelectElement)
+  locale.value = language
+  locale.onchange = (event) => {
+    event.stopPropagation()
+    setLanguage(chooseLanguage([], locale.value))
+    preference('language', language)
+    localize()
+    options()
+    requestAnimationFrame(() => {
+      if (panel.open) document.getElementById('language')?.focus()
+    })
+  }
+  const slider = $('volume', HTMLInputElement)
+  slider.value = String(volume)
+  slider.oninput = () => {
+    volume = slider.valueAsNumber
+    preference('volume', slider.value)
+  }
+  slider.onchange = (event) => {
+    event.stopPropagation()
+    sound('board')
+  }
   const symbols = $('symbols', HTMLInputElement)
   const soundToggle = $('sound', HTMLInputElement)
   const reduce = $('reduce', HTMLSelectElement)
@@ -417,57 +482,70 @@ function options() {
     save()
     snapshot = read()
     board.show(snapshot)
-    message(guidance())
+    message()
     if (snapshot.settings.sound) unlock()
   }
   if (volatile)
-    button('Speichern erneut versuchen', () => {
+    button(t('trySaving'), () => {
       volatile = false
       hide()
       storageWarning()
     })
-  button('Installationshilfe', () => installInfo(options))
-  button('Fertig', hide, true)
+  button(t('installHelp'), () => installInfo(options))
+  button(t('done'), hide, true)
 }
 function installInfo(back: () => void) {
   sheet(
-    'Auf den Startbildschirm',
-    '<p>Du kannst direkt im Browser spielen oder die App für den schnellen Zugriff installieren.</p>' +
-      '<p><strong>iPhone</strong> · In Safari „Teilen“ und „Zum Home-Bildschirm“ wählen. Als Web-App öffnen.</p>' +
-      '<p><strong>Android</strong> · Im Chrome-Menü „Zum Startbildschirm hinzufügen“ wählen.</p>' +
-      '<p>Die App kann mit einem eigenen, leeren Spielstand starten. Installiere sie am besten vor der ersten Runde.</p>',
+    t('install'),
+    '<p>' +
+      t('installIntro') +
+      '</p>' +
+      '<p><strong>iPhone</strong> · ' +
+      t('installIPhone') +
+      '</p>' +
+      '<p><strong>Android</strong> · ' +
+      t('installAndroid') +
+      '</p>' +
+      '<p>' +
+      t('installNote') +
+      '</p>',
     back,
   )
-  button('Zurück', back, true)
+  button(t('back'), back, true)
 }
 
 function help() {
   const entries: [Icon, string][] = [
-    ['again', 'Ein blockierter Bus bleibt stehen. Ein Neustart wiederholt genau dieses Rätsel.'],
-    ['bulb', 'Nach zwei Niederlagen kannst du jederzeit einen sicheren Zug anfordern.'],
-    ['skip', 'Überspringen ändert weder Siege noch Schwierigkeit.'],
-    ['gate', rules[2]],
-    ['pair', rules[3] + ' Die Nummern bestimmen die Ankunftsreihenfolge.'],
-    ['lock', rules[5]],
-    ['go', rules[6]],
+    ['again', t('helpRestart')],
+    ['bulb', t('helpHint')],
+    ['skip', t('helpSkip')],
+    ['gate', t('ruleGate')],
+    ['pair', t('rulePair') + ' ' + t('pairOrder')],
+    ['lock', t('ruleKey')],
+    ['go', t('ruleLight')],
   ]
   sheet(
-    'So geht’s',
-    '<p>Bringe alle Fahrgäste an Bord. Links am Haltestellenschild beginnt die Schlange. Tippe auf die Zahl rechts für die ganze Reihenfolge.</p>' +
-      '<p>Tippe einen Bus an. Er braucht in Pfeilrichtung freie Bahn bis zum Rand und einen freien Stellplatz.</p>' +
-      '<p>Nur die vorderste Person steigt ein. Farbe und Zeichen müssen passen. Bei zwei passenden Bussen hat der zuerst angekommene Vorrang. ' +
-      rules[1] +
+    t('helpTitle'),
+    '<p>' +
+      t('helpQueue') +
+      '</p><p>' +
+      t('helpExit') +
+      '</p><p>' +
+      t('helpBoard') +
+      ' ' +
+      t('ruleSeats') +
+      '</p><p>' +
+      t('helpLoss') +
       '</p>' +
-      '<p>Kann niemand einsteigen und kein Bus ausfahren, ist die Runde verloren. Die nächsten Rätsel passen sich deinem Können an.</p>' +
       entries.map(([name, text]) => '<div class="rule">' + icon(name) + text + '</div>').join('') +
       '<p>' +
-      rules[4] +
+      t('ruleHidden') +
       '</p>',
   )
-  button('Verstanden', hide, true)
+  button(t('gotIt'), hide, true)
 }
 function showQueue() {
-  sheet('Warteschlange', '<p>Die Nummern zeigen, wer zuerst einsteigt.</p><ol class="order"></ol>')
+  sheet(t('queue'), '<p>' + t('queueHelp') + '</p><ol class="order"></ol>')
   const list = $('content').querySelector('ol')
   snapshot.view.queue.forEach((c, i) => {
     const li = document.createElement('li')
@@ -477,7 +555,7 @@ function showQueue() {
     li.append(tile, String(i + 1))
     list?.append(li)
   })
-  button('Zurück zum Spiel', hide, true)
+  button(t('backToGame'), hide, true)
 }
 
 $('options').onclick = options
@@ -492,11 +570,23 @@ function startAudio() {
 document.addEventListener('pointerdown', startAudio)
 document.addEventListener('keydown', startAudio)
 document.addEventListener('click', () => navigator.storage?.persist?.().catch(() => {}), { once: true })
-for (const event of ['pointerdown', 'keydown', 'click']) {
+// Do not reload underneath a gesture. An idle window can resume even if the
+// player never leaves the tab after the new worker becomes ready.
+function resumeUpdates() {
+  window.clearTimeout(idleTimer)
+  reloadAfterUpdate = true
+  applyUpdate()
+}
+
+for (const event of ['pointerdown', 'keydown', 'pointerup', 'pointercancel', 'keyup', 'click']) {
   document.addEventListener(
     event,
     () => {
       reloadAfterUpdate = false
+      window.clearTimeout(idleTimer)
+      if (event !== 'pointerdown' && event !== 'keydown') {
+        idleTimer = window.setTimeout(resumeUpdates, 3000)
+      }
     },
     { capture: true },
   )
@@ -509,9 +599,8 @@ registerOffline(
     if (status) status.textContent = offlineText()
     applyUpdate()
   },
-  () => {
-    reloadAfterUpdate = true
-  },
+  resumeUpdates,
+  canSwitch,
 ).catch(() => {
   offline = false
 })
@@ -527,13 +616,8 @@ async function launch() {
     return graphicsError(err)
   }
   if (!data) {
-    errorSheet(
-      'Speicher nicht verfügbar',
-      'Deine bisherigen Daten werden nicht überschrieben. Ohne lokalen Speicher geht neuer Fortschritt beim Schließen verloren.',
-      'Erneut versuchen',
-      () => location.reload(),
-    )
-    button('Ohne Speichern spielen', () => {
+    errorSheet(t('storageUnavailable'), t('storageMessage'), t('retry'), () => location.reload())
+    button(t('withoutSaving'), () => {
       volatile = true
       game = new Game('')
       next(false)
@@ -543,12 +627,7 @@ async function launch() {
   try {
     game = new Game(data.snapshot ?? '')
   } catch {
-    errorSheet(
-      'Spielstand nicht lesbar',
-      'Diese Version kann die gespeicherte Runde nicht lesen. Die Daten bleiben unverändert.',
-      'Erneut laden',
-      () => location.reload(),
-    )
+    errorSheet(t('corrupt'), t('corruptMessage'), t('reloadAgain'), () => location.reload())
     if (data.previous) {
       let previous
       try {
@@ -556,7 +635,7 @@ async function launch() {
       } catch {
         return
       }
-      button('Vorherigen Stand wiederherstellen', async () => {
+      button(t('restore'), async () => {
         game = previous
         hide()
         await save(true)
@@ -573,22 +652,14 @@ async function launch() {
     !('standalone' in navigator && navigator.standalone)
   ) {
     const welcome = () => {
-      sheet(
-        'Bevor du losfährst',
-        '<p>Safari und die installierte App speichern getrennt. Wenn du vom Home-Bildschirm spielen möchtest, füge die App am besten jetzt hinzu.</p>',
-      )
-      button('Im Browser spielen', hide, true)
-      button('So installierst du die App', () => installInfo(welcome))
+      sheet(t('welcome'), '<p>' + t('welcomeNote') + '</p>')
+      button(t('browser'), hide, true)
+      button(t('installSteps'), () => installInfo(welcome))
     }
     welcome()
   }
 }
 launch().catch((err) => {
   console.error(err)
-  errorSheet(
-    'Start unterbrochen',
-    'Bitte prüfe deine Verbindung und lade die Spieldateien erneut.',
-    'Erneut laden',
-    () => location.reload(),
-  )
+  errorSheet(t('startError'), t('startMessage'), t('reloadAgain'), () => location.reload())
 })

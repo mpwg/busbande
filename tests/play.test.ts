@@ -14,6 +14,7 @@ async function open(engine: BrowserType, extra: BrowserContextOptions = {}) {
   const browser = await engine.launch()
   onTestFinished(() => browser.close())
   const context = await browser.newContext({
+    locale: 'de-AT',
     viewport: { width: 390, height: 844 },
     isMobile: true,
     hasTouch: true,
