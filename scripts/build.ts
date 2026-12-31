@@ -51,7 +51,7 @@ const displayedVersion = buildVersion + revisionSuffix + dirtySuffix
 const run = (cmd: string, ...args: string[]) => execFileSync(cmd, args, { stdio: 'inherit' })
 const target = 'wasm32-unknown-unknown'
 const bindgen = 'target/tools/bin/wasm-bindgen'
-const bindgenVersion = '0.2.130'
+const bindgenVersion = '0.2.132'
 if (
   !existsSync(bindgen) ||
   execFileSync(bindgen, ['--version'], { encoding: 'utf8' }).trim() !== 'wasm-bindgen ' + bindgenVersion

@@ -5,8 +5,8 @@
     "": {
       "name": "bustraffic",
       "devDependencies": {
-        "@fontsource/lilita-one": "5.3.1",
-        "@fontsource/nunito": "5.3.1",
+        "@fontsource/lilita-one": "6.0.0",
+        "@fontsource/nunito": "6.0.2",
         "@types/bun": "1.5.0",
         "playwright": "1.66.1",
         "prettier": "3.10.3",
@@ -18,9 +18,9 @@
   "packages": {
     "@emnapi/runtime": ["@emnapi/runtime@1.11.3", "", { "dependencies": { "tslib": "^2.4.0" } }, "sha512-Xz4Tpyki7XyrpbUK1jR1AhdAdaXyhhY4lZ3neLodmhpuWfy2PAQN5B46sAiU4liOXGLkHypn/qU+jvfWSCYYLA=="],
 
-    "@fontsource/lilita-one": ["@fontsource/lilita-one@5.3.1", "", {}, "sha512-L/RE6BZiqJt75wu6A4a2Np1FONioWxEONPS1n67PuhusLZb5RnHZww9rog+IlVC4WLDmlMp6PZBKvcoPgrpuVA=="],
+    "@fontsource/lilita-one": ["@fontsource/lilita-one@6.0.0", "", {}, "sha512-L7qmkmDPrnTnUnUywuVdlF8emNbTy4zqe6W6uSCwz9SS5VHQ60hvq8ZA0eQIHxOTx+Ed+QbMslcdlc5w6qQfXA=="],
 
-    "@fontsource/nunito": ["@fontsource/nunito@5.3.1", "", {}, "sha512-3/rJbalkzyF1Hj6lXnS15AJc+B8fLWLmSGtseDLYFKaNyamJXz6fMNUMbvpnkAQShRaLiS+su5t7oap4UpvlIA=="],
+    "@fontsource/nunito": ["@fontsource/nunito@6.0.2", "", {}, "sha512-MFhvsl+AgWl63KousEHUOQ0Dz+r+5fioOsal3kXdsNEf6ojWCpH8fEKhgpbSUST9+tyZ/CBZbm+zLi23vht+RA=="],
 
     "@img/colour": ["@img/colour@1.1.0", "", {}, "sha512-Td76q7j57o/tLVdgS746cYARfSyxk8iEfRxewL9h4OMzYhbW4TAcppl0mT4eyqXddh6L/jwoM75mo7ixa/pCeQ=="],
 

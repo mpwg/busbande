@@ -1,6 +1,6 @@
 {
   "name": "bustraffic",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "private": true,
   "type": "module",
   "license": "AGPL-3.0-or-later",
@@ -12,8 +12,8 @@
     "format": "cargo fmt && bun --bun prettier --write web scripts tests art/sprites.ts tsconfig.json"
   },
   "devDependencies": {
-    "@fontsource/lilita-one": "5.3.1",
-    "@fontsource/nunito": "5.3.1",
+    "@fontsource/lilita-one": "6.0.0",
+    "@fontsource/nunito": "6.0.2",
     "@types/bun": "1.5.0",
     "playwright": "1.66.1",
     "prettier": "3.10.3",
