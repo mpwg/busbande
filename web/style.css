@@ -746,6 +746,47 @@ select {
     width: 46px;
   }
 }
+/* In a short landscape window, give the whole first column to the game. */
+@media (orientation: landscape) and (min-width: 520px) and (max-height: 560px) {
+  main {
+    display: grid;
+    max-width: 920px;
+    min-height: 0;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
+    column-gap: 2vw;
+    padding-inline: max(10px, env(safe-area-inset-left)) max(10px, env(safe-area-inset-right));
+  }
+  #scene {
+    grid-area: 1 / 1 / -1 / 2;
+    padding-bottom: 4px;
+  }
+  header,
+  #coach,
+  nav,
+  .build-info {
+    grid-column: 2;
+    padding-inline: 1%;
+  }
+  #coach {
+    gap: 9px;
+    min-height: 0;
+    overflow-y: auto;
+  }
+  #coach img {
+    width: clamp(40px, 8vw, 72px);
+  }
+  .action {
+    font-size: clamp(12px, 2.1vw, 16px);
+  }
+  .build-info {
+    gap: 5px;
+    font-size: 11px;
+  }
+  .revision {
+    column-gap: 6px;
+  }
+}
 @media (prefers-contrast: more) {
   :root {
     --ink: #000;

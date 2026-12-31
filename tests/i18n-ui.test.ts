@@ -28,6 +28,10 @@ for (const engine of [chromium, webkit]) {
     for (const [width, height] of [
       [320, 568],
       [375, 667],
+      [844, 390],
+      [568, 320],
+      [667, 375],
+      [768, 1024],
     ]) {
       await page.setViewportSize({ width, height })
       const rect = await link.boundingBox()
@@ -36,6 +40,13 @@ for (const engine of [chromium, webkit]) {
       expect(rect!.x + rect!.width).toBeLessThanOrEqual(width)
       expect(rect!.y + rect!.height).toBeLessThanOrEqual(height)
       expect(rect!.height).toBeGreaterThanOrEqual(40)
+      expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true)
+      const board = await page.locator('#lot').boundingBox()
+      expect(board!.width).toBeGreaterThanOrEqual(170)
+      expect(board!.y + board!.height).toBeLessThanOrEqual(height)
+      const actions = await page.locator('#skip').boundingBox()
+      expect(actions!.y + actions!.height).toBeLessThanOrEqual(height)
+      expect(await ids()).toEqual(buses)
     }
     await page.setViewportSize({ width: 320, height: 568 })
     await page.click('#options')
