@@ -13,12 +13,13 @@ COPY web/ web/
 COPY art/ art/
 ARG SOURCE_REVISION=main
 ARG RELEASE_TAG
-RUN bun run build
+# The standalone container has always served its installable app at the origin root.
+RUN sed -i 's|"id": "/busbande/"|"id": "/"|' web/game.webmanifest && bun run build
 
 FROM caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
 ARG SOURCE_REVISION
 LABEL org.opencontainers.image.title="Busbande" \
-      org.opencontainers.image.description="Ein offline-fähiges Buspuzzle als PWA" \
+      org.opencontainers.image.description="An offline bus puzzle in German and English" \
       org.opencontainers.image.source="https://github.com/mpwg/busbande" \
       org.opencontainers.image.revision="$SOURCE_REVISION" \
       org.opencontainers.image.licenses="AGPL-3.0-or-later"
