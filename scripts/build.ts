@@ -10,7 +10,7 @@ const checkOnly = process.argv.includes('--check')
 const read = (path: string) => readFile(path, 'utf8')
 const { version: gameVersion }: { version?: unknown } = JSON.parse(await read('package.json'))
 if (typeof gameVersion !== 'string' || !/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(gameVersion)) {
-  throw new Error('Die Spielversion in package.json muss MAJOR.MINOR.PATCH entsprechen.')
+  throw new Error('The version in package.json must follow MAJOR.MINOR.PATCH.')
 }
 const expectedTag = 'v' + gameVersion
 
@@ -22,7 +22,7 @@ let sourceRevision = process.env.SOURCE_REVISION
 let releaseTag = process.env.RELEASE_TAG || undefined
 let dirty = false
 if (sourceRevision === undefined) {
-  if (releaseTag) throw new Error('RELEASE_TAG braucht eine explizite SOURCE_REVISION.')
+  if (releaseTag) throw new Error('RELEASE_TAG requires an explicit SOURCE_REVISION.')
   try {
     if (git('rev-parse', '--show-prefix') === '') sourceRevision = git('rev-parse', 'HEAD')
   } catch {
@@ -37,10 +37,13 @@ if (sourceRevision === undefined) {
 }
 sourceRevision ??= 'main'
 if (sourceRevision !== 'main' && !/^[a-f0-9]{40}$/.test(sourceRevision)) {
-  throw new Error('SOURCE_REVISION muss main oder ein vollständiger Git-Commit sein.')
+  throw new Error('SOURCE_REVISION must be main or a full commit SHA.')
 }
 if (releaseTag && (releaseTag !== expectedTag || sourceRevision === 'main')) {
-  throw new Error('Ein Release braucht einen Git-Commit und den Tag ' + expectedTag + '.')
+  throw new Error('Expected a full commit SHA and tag ' + expectedTag + '.')
+}
+if (releaseTag && existsSync('.git') && git('rev-parse', 'HEAD') !== sourceRevision) {
+  throw new Error('SOURCE_REVISION must match HEAD for a release.')
 }
 const shortRevision = sourceRevision === 'main' ? '' : sourceRevision.slice(0, 12)
 const buildVersion = releaseTag ? gameVersion : gameVersion + '-dev'
@@ -141,5 +144,5 @@ await writeFile(
 await rm('dist', { force: true, recursive: true })
 await rename(out, 'dist')
 console.log(
-  'Busbande ' + displayedVersion + ' · ' + release + ' · ' + Object.keys(files).length + ' Dateien',
+  'Busbande ' + displayedVersion + ' · ' + release + ' · ' + Object.keys(files).length + ' files',
 )

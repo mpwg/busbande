@@ -3,6 +3,12 @@
   "short_name": "Busbande",
   "lang": "de",
   "description": "Mach den Weg frei und bring alle Fahrgäste an Bord.",
+  "games": {
+    "de": "Mach den Weg frei und hol alle Fahrgäste ab.",
+    "en": "Clear a path for the buses and pick everyone up.",
+    "theme": "bus"
+  },
+  "id": "/busbande/",
   "start_url": "../",
   "scope": "../",
   "display": "standalone",
